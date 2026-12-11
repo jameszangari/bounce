@@ -12,20 +12,25 @@ Bounce checks for a new version when it opens and every six hours. When one is o
 
 ## Run it on macOS
 
-Requires Python 3.12+ and FFmpeg: `brew install python ffmpeg`.
-
 ### The app
 
 1. Install **Bounce.app** (see **Install** above).
-2. Open it. The first launch installs Python packages into `~/Library/Application Support/Bounce/` (about a minute, needs internet); later launches work offline.
+2. Open it. Python, FFmpeg and everything else it needs are inside the app, so there is nothing to install and it works offline from the first launch.
 3. The editor opens in the app's own window. Closing the window keeps your session (and any running export); click the Dock icon to bring it back as you left it. Quitting stops the editor. Exports are saved into the project's folder (see **Your files** below). The **File** menu saves and opens projects, exports (⌘E) and shows the project's folder in Finder (⇧⌘E); the app menu can also open the editor in a browser and show the log (`~/Library/Logs/Bounce.log`).
 4. Import an Ableton screen recording, adjust the floating-window look, choose or upload a background, and click **Export MP4**.
 
-Rebuild after changing the source with `bun run build` (or `python3 build.py`); `bun run build:install` also replaces the copy in `~/Applications`, quitting and reopening it if it is running. The build updates the `.app` in this folder.
+To build it, set up the build environment once (needs [uv](https://docs.astral.sh/uv/) and `brew install ffmpeg`, which the build bundles):
+
+```bash
+uv venv --managed-python --python 3.13 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+```
+
+The managed Python is intentional: the build copies its base installation into the app, so don't make the environment from a large Anaconda installation. Rebuild after changing the source with `bun run build` (or `.venv/bin/python build.py`); `bun run build:install` also replaces the copy in `~/Applications`, quitting and reopening it if it is running. The build updates the `.app` in this folder.
 
 ### Without the app
 
-Double-click **`launch.command`**. Packages install into a local `.venv` on first run and again only when `requirements.txt` changes. The editor opens at **http://127.0.0.1:8765**. You can alternatively run:
+Requires Python 3.12+ and FFmpeg: `brew install python ffmpeg`. Double-click **`launch.command`**. Packages install into a local `.venv` on first run and again only when `requirements.txt` changes. The editor opens at **http://127.0.0.1:8765**. You can alternatively run:
 
 ```bash
 cd bounce
@@ -83,4 +88,4 @@ python -m pytest tests -q
 
 ## Current limitations
 
-The `.app` is a launcher for a **local web app**, ad-hoc signed for this Mac (not notarized), and is not a CapCut template. It requires Python and FFmpeg from Homebrew. Playback preview depends on your browser's codecs (Safari/Chrome recommended). There's no direct TikTok posting integration.
+The `.app` is a launcher for a **local web app**, and is not a CapCut template. Playback preview depends on your browser's codecs (Safari/Chrome recommended). There's no direct TikTok posting integration.

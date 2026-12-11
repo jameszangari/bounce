@@ -17,7 +17,12 @@ fi
 source .venv/bin/activate
 # Install only when requirements.txt changes, so later launches work offline.
 if ! cmp -s requirements.txt .venv/requirements.installed; then
-  python -m pip install -q -r requirements.txt
+  # The build environment is made with uv and has no pip.
+  if command -v uv >/dev/null; then
+    uv pip install -q --python .venv/bin/python -r requirements.txt
+  else
+    python -m pip install -q -r requirements.txt
+  fi
   cp requirements.txt .venv/requirements.installed
 fi
 (sleep 2; open http://127.0.0.1:8765) &

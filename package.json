@@ -2,7 +2,7 @@
   "name": "bounce",
   "private": true,
   "scripts": {
-    "build": "python3 build.py",
-    "build:install": "python3 build.py --install"
+    "build": ".venv/bin/python build.py",
+    "build:install": ".venv/bin/python build.py --install"
   }
 }

@@ -2,14 +2,19 @@
 
 --install quits the installed app if it is running, replaces it, and reopens it.
 
-The app bundles this folder's web app in a native window (WebKit) that also runs the local server. On first launch it
-creates a Python environment in ~/Library/Application Support/Bounce and
-needs Python 3.12+ (Homebrew or Anaconda) and Homebrew ffmpeg.
+The app bundles this folder's web app in a native window (WebKit) that also runs the local server. It carries its own
+Python (the base installation of the interpreter running this script, plus its packages) and FFmpeg, so it needs nothing
+installed. Run it with the build environment's Python (see README), with Homebrew ffmpeg installed to bundle from.
 """
 import argparse
+import hashlib
+import os
 import plistlib
+import re
 import shutil
 import subprocess
+import sys
+import sysconfig
 import time
 from pathlib import Path
 
@@ -25,6 +30,75 @@ UPDATES = {'UpdateRepository': 'jameszangari/bounce', 'UpdateTeamID': 'WNZ8H4UHQ
 
 def run(*arguments):
     return subprocess.check_output([str(argument) for argument in arguments], stderr=subprocess.STDOUT).decode()
+
+
+def dependencies(path):
+    output = run('/usr/bin/otool', '-L', path)
+    return [line.strip().split(' (')[0] for line in output.splitlines()[1:] if line.strip()]
+
+
+def resolve_dependency(dependency, original):
+    if dependency.startswith('/System/') or dependency.startswith('/usr/lib/'):
+        return None
+    if dependency.startswith('@loader_path/'):
+        return (original.parent / dependency.removeprefix('@loader_path/')).resolve()
+    if dependency.startswith('@rpath/'):
+        suffix = dependency.removeprefix('@rpath/')
+        search = [original.parent, original.parent.parent / 'lib']
+        load_commands = run('/usr/bin/otool', '-l', original)
+        for match in re.finditer(r'cmd LC_RPATH\s+cmdsize \d+\s+path (.+?) \(offset', load_commands):
+            prefix = match[1].replace('@loader_path', str(original.parent)).replace('@executable_path', str(Path(shutil.which('ffmpeg')).resolve().parent))
+            search.append(Path(prefix))
+        for parent in search:
+            candidate = parent / suffix
+            if candidate.exists():
+                return candidate.resolve()
+        raise RuntimeError(f'Cannot resolve {dependency} required by {original}')
+    if dependency.startswith('/'):
+        return Path(dependency).resolve()
+    raise RuntimeError(f'Unsupported dynamic dependency: {dependency}')
+
+
+def bundle_audio_tools(resources):
+    tools = resources / 'tools'
+    libraries = tools / 'lib'
+    libraries.mkdir(parents=True)
+    originals = [Path(shutil.which(name)).resolve() for name in ['ffmpeg', 'ffprobe']]
+    queue = list(originals)
+    graph = {}
+    outputs = {}
+    by_name = {}
+    while queue:
+        original = queue.pop(0)
+        if original in graph:
+            continue
+        graph[original] = []
+        output = tools / original.name if original in originals else libraries / original.name
+        if output.name in by_name and by_name[output.name] != original:
+            if hashlib.sha256(original.read_bytes()).digest() != hashlib.sha256(by_name[output.name].read_bytes()).digest():
+                raise RuntimeError(f'Conflicting library filenames: {output.name}')
+        by_name[output.name] = original
+        outputs[original] = output
+        shutil.copy2(original, output)
+        output.chmod(output.stat().st_mode | 0o200)
+        for dependency in dependencies(original):
+            resolved = resolve_dependency(dependency, original)
+            if resolved is not None and resolved != original:
+                graph[original].append((dependency, resolved))
+                queue.append(resolved)
+    for original, output in outputs.items():
+        subprocess.run(['/usr/bin/codesign', '--remove-signature', str(output)], capture_output=True)
+        changes = []
+        for old, dependency in graph[original]:
+            replacement = '@loader_path/' + ('lib/' if output.parent == tools else '') + outputs[dependency].name
+            changes += ['-change', old, replacement]
+        if output.suffix == '.dylib':
+            changes += ['-id', '@loader_path/' + output.name]
+        if changes:
+            run('/usr/bin/install_name_tool', *changes, output)
+        run('/usr/bin/codesign', '--force', '--sign', '-', output)
+    (resources / 'FFmpeg-build.txt').write_text(run(tools / 'ffmpeg', '-version') + '\n' + run(tools / 'ffmpeg', '-L'))
+    print(f'Bundled FFmpeg with {len(outputs) - 2} dynamic libraries', flush=True)
 
 
 def running(app: Path) -> bool:
@@ -44,6 +118,9 @@ def quit_app(app: Path) -> bool:
 
 
 def main():
+    os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
+    if sys.prefix == sys.base_prefix or sys.version_info < (3, 12):
+        raise SystemExit('Run this with the build environment: .venv/bin/python build.py (see README)')
     parser = argparse.ArgumentParser()
     parser.add_argument('--install', action='store_true', help='also copy the app into ~/Applications')
     arguments = parser.parse_args()
@@ -61,6 +138,12 @@ def main():
     source.mkdir()
     for filename in APP_FILES:
         shutil.copy2(HERE / filename, source / filename)
+    runtime = resources / 'runtime'
+    shutil.copytree(sys.base_prefix, runtime, symlinks=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    site = runtime / f'lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages'
+    shutil.copytree(sysconfig.get_paths()['purelib'], site, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    bundle_audio_tools(resources)
+    print('Bundled Python', sys.version.split()[0], flush=True)
     iconset = build / 'Bounce.iconset'
     iconset.mkdir(exist_ok=True)
     run('/usr/bin/xcrun', 'swiftc', '-framework', 'AppKit', HERE / 'Icon.swift', '-o', build / 'make-icon')
@@ -71,7 +154,7 @@ def main():
             name = f'icon_{size}x{size}' + ('@2x' if retina else '') + '.png'
             run('/usr/bin/sips', '-z', pixels, pixels, build / 'icon.png', '--out', iconset / name)
     run('/usr/bin/iconutil', '-c', 'icns', iconset, '-o', resources / 'Bounce.icns')
-    info = {'CFBundleName': NAME, 'CFBundleDisplayName': NAME, 'CFBundleIdentifier': BUNDLE_ID, 'CFBundleVersion': VERSION, 'CFBundleShortVersionString': VERSION, 'CFBundleExecutable': 'Bounce', 'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'Bounce', 'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True, 'NSPrincipalClass': 'NSApplication', 'NSHumanReadableCopyright': 'Local video utility. Requires Homebrew Python and FFmpeg.', **UPDATES}
+    info = {'CFBundleName': NAME, 'CFBundleDisplayName': NAME, 'CFBundleIdentifier': BUNDLE_ID, 'CFBundleVersion': VERSION, 'CFBundleShortVersionString': VERSION, 'CFBundleExecutable': 'Bounce', 'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'Bounce', 'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True, 'NSPrincipalClass': 'NSApplication', 'NSHumanReadableCopyright': 'Local video utility. Includes Python and FFmpeg.', **UPDATES}
     with (app / 'Contents/Info.plist').open('wb') as stream:
         plistlib.dump(info, stream)
     run('/usr/bin/codesign', '--force', '--deep', '--sign', '-', app)

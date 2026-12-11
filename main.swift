@@ -1,15 +1,14 @@
 import AppKit
 import WebKit
 
-// Native shell for the local web app: prepares a Python environment on first launch,
-// runs server.py for as long as the app is open, and shows the editor in its own window.
+// Native shell for the local web app: runs server.py with the bundled Python and FFmpeg for as long as the app is
+// open, and shows the editor in its own window. Nothing needs installing first.
 
 enum LaunchError: LocalizedError {
-    case missing(String)
     case failed(String)
     var errorDescription: String? {
         switch self {
-        case .missing(let message), .failed(let message): return message
+        case .failed(let message): return message
         }
     }
 }
@@ -17,10 +16,10 @@ enum LaunchError: LocalizedError {
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let home = FileManager.default.homeDirectoryForCurrentUser
     lazy var support = home.appendingPathComponent("Library/Application Support/Bounce")
-    lazy var venv = support.appendingPathComponent("venv")
     lazy var logURL = home.appendingPathComponent("Library/Logs/Bounce.log")
     let source = Bundle.main.resourceURL!.appendingPathComponent("app")
-    let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]
+    let runtime = Bundle.main.resourceURL!.appendingPathComponent("runtime")
+    let tools = Bundle.main.resourceURL!.appendingPathComponent("tools")
 
     var server: Process?
     var port = 8765
@@ -70,10 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func start() {
         do {
-            let python = try findPython()
-            _ = try findTool("ffmpeg", hint: "Install FFmpeg with: brew install ffmpeg")
-            _ = try findTool("ffprobe", hint: "Install FFmpeg with: brew install ffmpeg")
-            try prepareEnvironment(python: python)
+            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+            // Before Python was bundled, the app built an environment here on first launch.
+            try? FileManager.default.removeItem(at: support.appendingPathComponent("venv"))
             port = freePort(preferred: 8765)
             setStatus("Starting…")
             try launchServer()
@@ -88,62 +86,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
-    func findTool(_ name: String, hint: String) throws -> String {
-        for directory in searchPaths {
-            let path = directory + "/" + name
-            if FileManager.default.isExecutableFile(atPath: path) { return path }
-        }
-        throw LaunchError.missing("\(name) was not found. \(hint)")
-    }
-
-    // Pinned requirements need Python 3.12+. Apple's /usr/bin/python3 is too old, and Homebrew
-    // may only provide versioned names such as python3.12.
-    func findPython() throws -> String {
-        let directories = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/anaconda3/bin", home.appendingPathComponent("miniconda3/bin").path]
-        let names = ["python3.14", "python3.13", "python3.12", "python3"]
-        for directory in directories {
-            for name in names {
-                let path = directory + "/" + name
-                guard FileManager.default.isExecutableFile(atPath: path) else { continue }
-                let check = Process()
-                check.executableURL = URL(fileURLWithPath: path)
-                check.arguments = ["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)"]
-                check.standardOutput = FileHandle.nullDevice
-                check.standardError = FileHandle.nullDevice
-                if (try? check.run()) != nil {
-                    check.waitUntilExit()
-                    if check.terminationStatus == 0 { return path }
-                }
-            }
-        }
-        throw LaunchError.missing("Python 3.12 or newer was not found. Install it with: brew install python")
-    }
-
-    func prepareEnvironment(python: String) throws {
-        let requirements = try String(contentsOf: source.appendingPathComponent("requirements.txt"), encoding: .utf8)
-        let stampURL = venv.appendingPathComponent("requirements.installed")
-        let stamp = python + "\n" + requirements
-        let venvPython = venv.appendingPathComponent("bin/python").path
-        if FileManager.default.isExecutableFile(atPath: venvPython),
-           (try? String(contentsOf: stampURL, encoding: .utf8)) == stamp {
-            return
-        }
-        setStatus("Installing components (first launch, about a minute)…")
-        try? FileManager.default.removeItem(at: venv)
-        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        try run(python, ["-m", "venv", venv.path])
-        try run(venvPython, ["-m", "pip", "install", "--disable-pip-version-check", "-q", "-r",
-                             source.appendingPathComponent("requirements.txt").path])
-        try stamp.write(to: stampURL, atomically: true, encoding: .utf8)
-    }
-
     func launchServer() throws {
         let process = Process()
-        process.executableURL = venv.appendingPathComponent("bin/python")
+        process.executableURL = runtime.appendingPathComponent("bin/python3")
         process.arguments = [source.appendingPathComponent("server.py").path]
         process.currentDirectoryURL = support
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = (searchPaths + [environment["PATH"] ?? ""]).joined(separator: ":")
+        // engine.py runs ffmpeg and ffprobe by name; the bundled ones come first.
+        environment["PATH"] = [tools.path, environment["PATH"] ?? "/usr/bin:/bin"].joined(separator: ":")
+        environment["PYTHONNOUSERSITE"] = "1"
         environment["BOUNCE_PORT"] = String(port)
         environment["BOUNCE_PARENT"] = String(getpid())
         // The source lives inside the signed bundle; never write bytecode there.
@@ -180,21 +131,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             usleep(300_000)
         }
         throw LaunchError.failed("The editor took too long to start. See the log for details.")
-    }
-
-    func run(_ executable: String, _ arguments: [String]) throws {
-        log("$ \(executable) \(arguments.joined(separator: " "))")
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        let handle = try appendHandle()
-        process.standardOutput = handle
-        process.standardError = handle
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw LaunchError.failed("Setup failed (\(URL(fileURLWithPath: executable).lastPathComponent) exited with \(process.terminationStatus)). Check your internet connection and see the log.")
-        }
     }
 
     func freePort(preferred: Int) -> Int {
