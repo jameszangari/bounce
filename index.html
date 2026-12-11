@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#18181b" />
+  <title>Bounce</title>
+  <style>
+  :root{
+    color-scheme:dark;
+    --bg:#111113;
+    --surface:#18181b;
+    --surface-2:#1f1f23;
+    --surface-3:#27272c;
+    --surface-hover:#2c2c32;
+    --line:rgba(255,255,255,.08);
+    --line-strong:rgba(255,255,255,.14);
+    --text:#f5f5f7;
+    --text-2:#a1a1aa;
+    --text-3:#71717a;
+    --accent:#0a84ff;
+    --accent-hover:#3b9eff;
+    --accent-soft:rgba(10,132,255,.16);
+    --accent-ring:rgba(10,132,255,.45);
+    --danger:#ff453a;
+    --ok:#30d158;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+  body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+  button,input,select,textarea{font:inherit}
+  button{cursor:pointer}
+  button:disabled{cursor:not-allowed;opacity:.4}
+
+  /* Shell & Topbar */
+  .shell{height:100vh;display:flex;flex-direction:column;min-height:0}
+  .topbar{height:52px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;background:var(--surface);position:relative;z-index:10}
+  .brand{display:flex;gap:10px;align-items:center;min-width:0}
+  .mark{width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;border-radius:7px;background:linear-gradient(180deg,#27272c,#18181b);border:1px solid var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  .mark svg{width:16px;height:16px}
+  .name{font-size:14px;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .icon-btn{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-2);transition:background .12s,color .12s,border-color .12s}
+  .icon-btn:hover:not(:disabled){background:var(--surface-3);color:var(--text);border-color:var(--line)}
+  .icon-btn svg{width:15px;height:15px}
+  .top-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+  .ghost{border:1px solid var(--line-strong);color:var(--text);background:var(--surface-2);padding:6px 12px;border-radius:7px;font-size:12px;font-weight:550;transition:background .12s,border-color .12s}
+  .ghost:hover:not(:disabled){background:var(--surface-3);border-color:rgba(255,255,255,.2)}
+  .primary{border:1px solid rgba(255,255,255,.12);background:var(--accent);color:#fff;padding:6px 14px;border-radius:7px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18);transition:background .12s}
+  .primary:hover:not(:disabled){background:var(--accent-hover)}
+  .primary.danger{background:var(--danger);border-color:rgba(255,255,255,.12);color:#fff}
+  .primary.danger:hover:not(:disabled){filter:brightness(1.08)}
+
+  /* Project menu */
+  .project-menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(340px,calc(100% - 560px))}
+  .project-chip{display:flex;align-items:center;gap:7px;max-width:100%;border:1px solid transparent;background:transparent;color:var(--text);padding:5px 9px 5px 11px;border-radius:7px;font-weight:600;font-size:13px;transition:background .12s,border-color .12s}
+  .project-chip:hover,.project-chip[aria-expanded=true]{background:var(--surface-2);border-color:var(--line-strong)}
+  .project-chip #projectName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .project-state{font-size:11px;font-weight:500;color:var(--text-3);white-space:nowrap}
+  .project-chip svg{flex-shrink:0;color:var(--text-3)}
+  .menu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);min-width:240px;background:#1e1e22;border:1px solid var(--line-strong);border-radius:10px;padding:5px;box-shadow:0 18px 48px rgba(0,0,0,.6);display:none;z-index:30}
+  .menu.open{display:block}
+  .menu button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:16px;background:transparent;border:0;color:var(--text);padding:6px 9px;border-radius:6px;font-size:12.5px;text-align:left}
+  .menu button:hover:not(:disabled){background:var(--accent);color:#fff}
+  .menu button:hover:not(:disabled) kbd{color:rgba(255,255,255,.85)}
+  .menu kbd{font:inherit;font-size:11px;color:var(--text-3)}
+  .menu-sep{height:1px;background:var(--line);margin:5px 4px}
+  .menu-label{font-size:10.5px;color:var(--text-3);padding:4px 9px 2px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  .menu .recent span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* 3-pane layout */
+  .layout{flex:1;min-height:0;display:grid;grid-template-columns:284px minmax(380px,1fr) 316px}
+  .sidebar,.inspector{background:var(--surface);min-height:0;display:flex;flex-direction:column}
+  .sidebar{border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:16px}
+  .inspector{border-left:1px solid var(--line)}
+  .inspector-tabs{flex-shrink:0;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+  .tab-track{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+  .tab-btn{position:relative;border:0;background:transparent;color:var(--text-2);padding:5px 8px;border-radius:6px;font-size:12px;font-weight:550;transition:background .12s,color .12s;display:flex;align-items:center;justify-content:center;gap:5px}
+  .tab-btn:hover{color:var(--text)}
+  .tab-btn.active{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
+  .tab-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);display:none}
+  .tab-btn.has-items .tab-dot{display:inline-block}
+  .inspector-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 20px}
+  .tab-pane{display:none}
+  .tab-pane.active{display:block}
+
+  /* Sections & Controls */
+  .section{margin-bottom:18px}
+  .section:last-child{margin-bottom:0}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+  .section-title{font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--text-2)}
+  .section-hint{font-size:11px;color:var(--text-3)}
+  .control-group{border-top:1px solid var(--line);padding:14px 0}
+  .control-group:first-child{border-top:0;padding-top:2px}
+  .control-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+  .control-head strong{font-size:12px;font-weight:620;color:var(--text)}
+  .sub-head{font-size:11px;font-weight:600;color:var(--text-3);margin:12px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
+  .reset{font-size:11px;font-weight:550;color:var(--accent);border:0;background:transparent;padding:2px 4px;border-radius:4px}
+  .reset:hover{background:var(--accent-soft)}
+  .head-actions{display:flex;align-items:center;gap:10px}
+
+  /* Scene picker */
+  .scene-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .scene{display:flex;gap:8px;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text-2);padding:6px 7px;text-align:left;font-size:12px;font-weight:550;min-width:0;transition:background .12s,border-color .12s,color .12s}
+  .scene svg{flex-shrink:0;width:22px;height:38px;border-radius:4px;border:1px solid rgba(255,255,255,.08)}
+  .scene span{min-width:0;overflow:hidden}
+  .scene small{display:block;font-size:10px;font-weight:450;color:var(--text-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .scene:hover{background:var(--surface-3);border-color:var(--line-strong);color:var(--text)}
+  .scene.active{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+  .scene.active small{color:rgba(255,255,255,.7)}
+
+  /* Dropzone & File chips */
+  .dropzone{position:relative;border:1px dashed var(--line-strong);border-radius:9px;padding:14px 12px;text-align:center;background:var(--surface-2);transition:border-color .15s,background .15s}
+  .dropzone:hover,.dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+  .dropzone.compact{display:none}
+  .upload-icon{display:grid;place-items:center;margin:0 auto 7px;height:30px;width:30px;border-radius:8px;background:var(--surface-3);color:var(--accent)}
+  .dropzone strong{display:block;font-size:12.5px;font-weight:600;color:var(--text)}
+  .dropzone p{color:var(--text-3);font-size:11px;margin:3px 0 0}
+  .file-input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .file-chip{display:none;align-items:center;gap:9px;background:var(--surface-2);border:1px solid var(--line);padding:8px 9px;border-radius:8px;min-width:0}
+  .file-chip .tile{width:30px;height:30px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;color:var(--accent);flex-shrink:0;font-size:12px}
+  .file-chip .filename{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:600;color:var(--text)}
+  .file-chip .details{color:var(--text-3);font-size:10.5px;margin-top:1px;font-variant-numeric:tabular-nums}
+  .file-chip .ready{margin-left:auto;color:var(--ok);font-size:11px;font-weight:600;flex-shrink:0}
+  .file-chip .reset{margin-left:4px;flex-shrink:0}
+  .chip-replace{position:relative;overflow:hidden;border:1px solid var(--line-strong);background:var(--surface-3);color:var(--text-2);font-size:11px;font-weight:550;padding:4px 8px;border-radius:6px;flex-shrink:0}
+  .chip-replace:hover{color:var(--text);border-color:rgba(255,255,255,.22)}
+  .chip-replace input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .progress-track{height:3px;background:var(--surface-3);border-radius:9px;overflow:hidden;margin-top:6px;display:none}
+  .progress-bar{width:0;height:100%;background:var(--accent);transition:width .18s}
+  .bg-upload{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface-2);color:var(--text);padding:8px 10px;font-weight:550;font-size:12px;transition:background .12s,border-color .12s}
+  .bg-upload:hover{background:var(--surface-3);border-color:rgba(255,255,255,.2)}
+  .bg-upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+  .selfie-import{margin-top:14px}
+
+  /* Background tiles */
+  .bg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .bg-option{position:relative;cursor:pointer;padding:0;border:1.5px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2);display:block;text-align:left;color:var(--text-2);min-width:0;transition:border-color .12s}
+  .bg-option:hover{border-color:var(--line-strong);color:var(--text)}
+  .bg-option.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-ring);color:var(--text)}
+  .bg-option img{display:block;width:100%;height:64px;object-fit:cover}
+  .bg-option span{display:block;padding:5px 7px;font-size:11px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .color-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+  .bg-option .tile-icon{position:absolute;left:0;right:0;top:0;bottom:24px;display:grid;place-items:center;color:var(--text-3);padding:0;pointer-events:none}
+  .bg-option.has-thumb .tile-icon{display:none}
+  .tile-remove{position:absolute;top:4px;right:4px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(17,17,19,.82);color:var(--text);display:none;place-items:center;padding:0;cursor:pointer}
+  .tile-remove:hover{background:var(--danger);color:#fff}
+  .bg-option.has-thumb .tile-remove{display:grid}
+
+  /* Center Workspace & Unified Timeline Dock */
+  .workspace{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 24px 16px;gap:10px;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.025),transparent 65%),var(--bg)}
+  .workspace-head{width:100%;max-width:460px;display:flex;align-items:center;justify-content:space-between;color:var(--text-3);font-size:11px;padding:0 2px;font-variant-numeric:tabular-nums}
+  .workspace-head strong{color:var(--text-2);font-size:11.5px;font-weight:600}
+  .preview-wrap{position:relative;flex:0 1 auto;width:min(100%,390px,calc((100vh - 255px) * .5625));aspect-ratio:9/16;border-radius:14px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.65),0 0 0 1px var(--line-strong);background:#16161a;transition:box-shadow .15s}
+  .preview-wrap.drag{box-shadow:0 22px 60px rgba(0,0,0,.65),0 0 0 2px var(--accent)}
+  .preview-wrap canvas{display:block;width:100%;height:100%}
+  .text-layer,.guide-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .text-sel{position:absolute;display:none;border:1.5px dashed rgba(255,255,255,.85);border-radius:5px;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
+  .preview-wrap:hover .text-sel.on,.text-sel.on.dragging{display:block}
+  .empty-label{position:absolute;left:14%;right:14%;top:50%;transform:translateY(-50%);text-align:center;background:rgba(24,24,27,.84);backdrop-filter:blur(10px);border:1px solid var(--line-strong);padding:16px 14px;border-radius:12px;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
+  .empty-label:hover{border-color:var(--accent);background:rgba(24,24,27,.94)}
+  .empty-label small{display:block;font-size:11px;font-weight:450;color:var(--text-2);margin-top:4px}
+  #stage{touch-action:none}
+  #stage.panning{cursor:grabbing!important}
+
+  /* Unified Timeline Dock */
+  .timeline-dock{width:100%;max-width:460px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:9px 12px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .transport{display:flex;gap:10px;align-items:center}
+  .play{display:grid;place-items:center;background:var(--surface-3);color:var(--text);border:1px solid var(--line-strong);border-radius:7px;width:30px;height:30px;flex-shrink:0;transition:background .12s,border-color .12s}
+  .play:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#fff}
+  .play svg{width:14px;height:14px}
+  .timeline{flex:1;min-width:0;margin:0;cursor:pointer}
+  .time{color:var(--text-2);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tiny-icon{background:transparent;border:0;color:var(--text-2);padding:4px;border-radius:6px;display:grid;place-items:center}
+  .tiny-icon:hover{background:var(--surface-3);color:var(--text)}
+  .timeline:disabled{opacity:.25}
+
+  /* Filmstrip Trimmer (shared by unified clip dock + background video loop) */
+  .bg-trim{display:none;margin-top:10px}
+  .timeline-dock .bg-trim{margin-top:0;padding-top:8px;border-top:1px solid var(--line)}
+  .bg-trim .control-head{margin-bottom:6px}
+  .bg-trim .control-head strong{font-size:11px;font-weight:600;color:var(--text-2)}
+  .trim{position:relative;height:40px;border-radius:7px;overflow:hidden;background:var(--bg);border:1px solid var(--line);touch-action:none;cursor:pointer}
+  .trim canvas{position:absolute;inset:0;width:100%;height:100%}
+  .trim-shade{position:absolute;top:0;bottom:0;left:0;right:0;background:rgba(10,10,12,.72);pointer-events:none}
+  .trim-window{position:absolute;top:0;bottom:0;border:2px solid var(--accent);border-radius:7px;pointer-events:none}
+  .trim-handle{position:absolute;top:-2px;bottom:-2px;width:11px;background:var(--accent)}
+  .trim-handle[data-edge=start]{left:-2px;border-radius:6px 0 0 6px}
+  .trim-handle[data-edge=end]{right:-2px;border-radius:0 6px 6px 0}
+  .trim-handle::after{content:"";position:absolute;left:4.5px;top:34%;bottom:34%;width:2px;border-radius:1px;background:rgba(255,255,255,.85);pointer-events:none}
+  .trim-playhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 4px rgba(0,0,0,.8);pointer-events:none}
+  .trim-times{display:flex;justify-content:space-between;margin-top:5px;color:var(--text-2);font-size:11px;font-variant-numeric:tabular-nums}
+  .trim-time{width:66px;margin:-2px -5px;padding:2px 5px;border:1px solid transparent;border-radius:5px;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+  .trim-time:last-child{text-align:right}
+  .trim-time:hover{border-color:var(--line-strong)}
+  .trim-time:focus{outline:none;border-color:var(--accent);background:var(--surface-2);color:var(--text)}
+  .trim-time.bad{border-color:var(--danger)}
+
+  /* Sliders with center tick & double-click reset */
+  .slider-line{display:grid;grid-template-columns:86px minmax(0,1fr) 48px;align-items:center;gap:9px;margin-bottom:4px;min-height:26px}
+  .slider-line:last-child{margin-bottom:0}
+  .slider-line label{color:var(--text-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slider-line .slider-val{text-align:right;font-size:11.5px;color:var(--text-2);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .slider-wrap{position:relative;display:flex;align-items:center;height:20px}
+  .slider-tick{position:absolute;top:4px;bottom:4px;width:1px;background:rgba(255,255,255,.28);pointer-events:none;z-index:0}
+  input[type="range"]{position:relative;z-index:1;appearance:none;-webkit-appearance:none;height:3px;border-radius:99px;background:rgba(255,255,255,.16);width:100%;outline:none;margin:0}
+  input[type="range"]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#f5f5f7;border:1px solid rgba(0,0,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.55);transition:transform .1s,background .1s}
+  input[type="range"]:hover::-webkit-slider-thumb{background:#fff;transform:scale(1.08)}
+  input[type="range"]:active::-webkit-slider-thumb{background:var(--accent);border-color:var(--accent)}
+  input[type="range"]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#f5f5f7;border:1px solid rgba(0,0,0,.35)}
+
+  /* Segmented controls & Switches */
+  .crop-list{display:flex;gap:2px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+  .crop-list button{flex:1;border:0;background:transparent;color:var(--text-2);border-radius:6px;padding:5px 4px;font-size:11.5px;font-weight:550;white-space:nowrap;transition:background .12s,color .12s}
+  .crop-list button:hover{color:var(--text)}
+  .crop-list button.active{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06)}
+  .switch{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);cursor:pointer}
+  .switch input{appearance:none;-webkit-appearance:none;width:28px;height:16px;margin:0;border-radius:8px;background:var(--surface-3);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+  .switch input::after{content:"";position:absolute;left:1px;top:1px;width:12px;height:12px;border-radius:50%;background:#e4e4e7;transition:transform .15s}
+  .switch input:checked{background:var(--accent);border-color:var(--accent)}
+  .switch input:checked::after{transform:translateX(12px);background:#fff}
+
+  /* Text tab */
+  .text-row{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}
+  .text-row textarea{flex:1;min-width:0;min-height:36px;resize:vertical;background:var(--bg);border:1px solid var(--line-strong);border-radius:7px;color:var(--text);padding:7px 9px;font:inherit;font-size:12px;outline:0}
+  .text-row.active textarea,.text-row textarea:focus{border-color:var(--accent)}
+  .text-row .tile-remove{position:static;display:grid;flex-shrink:0;margin-top:7px;background:var(--surface-3);color:var(--text-2)}
+  .text-row .tile-remove:hover{background:var(--danger);color:#fff}
+  .text-editor{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+  .swatches button{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);padding:0}
+  .swatches button.active{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--accent)}
+  .text-empty{color:var(--text-3);font-size:12px;padding:12px 0;line-height:1.45}
+  .align-row{display:flex;gap:6px;margin-top:8px}
+  .align-row button{flex:1;border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:5px 8px;font-size:11px;font-weight:550}
+  .align-row button:hover{background:var(--surface-3);color:var(--text);border-color:var(--line-strong)}
+
+  /* Modals & Toast */
+  .name-field{display:none;text-align:left;margin:0 0 14px}
+  .name-field label{display:block;font-size:11px;color:var(--text-2);font-weight:600;margin-bottom:5px}
+  .name-field div{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line-strong);border-radius:8px;padding:0 10px}
+  .name-field div:focus-within{border-color:var(--accent)}
+  .name-field input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);padding:8px 0;font-size:13px}
+  .name-field span{color:var(--text-3);font-size:12px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;backdrop-filter:blur(8px)}
+  .modal.open{display:flex}
+  .dialog{width:min(100%,410px);background:#1c1c20;border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.75);padding:24px;text-align:center}
+  .dialog.wide{width:min(100%,520px);text-align:left;max-height:min(86vh,680px);display:flex;flex-direction:column}
+  .dialog.left{text-align:left}
+  .dialog.left .name-field{display:block}
+  .dialog-icon{height:46px;width:46px;margin:0 auto 12px;background:var(--accent-soft);color:var(--accent);border-radius:12px;display:grid;place-items:center}
+  .dialog h3{margin:0 0 6px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+  .dialog p{font-size:12.5px;color:var(--text-2);margin:0 0 16px;line-height:1.45}
+  .dialog .big-progress{height:6px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin:10px 0 8px}
+  .dialog .big-progress > div{height:100%;width:0;background:var(--accent);transition:width .25s}
+  .dialog-status{font-size:12px;color:var(--text-2);margin:8px 0 16px;font-variant-numeric:tabular-nums}
+  .dialog .primary{width:100%;padding:8px 14px}
+  .dialog .ghost{width:100%;margin-top:8px;padding:8px 14px}
+  .dialog-buttons{display:flex;gap:8px}
+  .dialog-buttons button{flex:1}
+  .dialog .dialog-buttons .ghost{margin-top:0}
+  .project-list{overflow-y:auto;margin:4px -6px 14px;padding:0 6px;display:flex;flex-direction:column;gap:6px;min-height:0;flex:1}
+  .project-item{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+  .project-item.current{border-color:var(--accent)}
+  .project-item img,.project-item .no-thumb{width:36px;height:64px;border-radius:5px;object-fit:cover;background:var(--surface-3)}
+  .project-item strong{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .project-item small{display:block;color:var(--text-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .project-item .actions{display:flex;gap:6px}
+  .dialog .project-item .ghost{width:auto;margin:0;padding:5px 9px;font-size:11.5px}
+  .project-empty{color:var(--text-3);font-size:12px;padding:18px 0;text-align:center}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,10px);background:#232328;border:1px solid var(--line-strong);color:var(--text);padding:9px 15px;border-radius:9px;box-shadow:0 12px 36px rgba(0,0,0,.6);font-size:12.5px;font-weight:500;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:90%;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* Native Mac app overrides */
+  .native body{-webkit-user-select:none;user-select:none;cursor:default}
+  .native input[type=text],.native textarea{-webkit-user-select:text;user-select:text}
+  .native button,.native .bg-upload,.native .bg-upload input,.native .dropzone,.native .file-input,.native .chip-replace,.native .chip-replace input{cursor:default}
+
+  /* Responsive */
+  @media(max-width:1180px){.layout{grid-template-columns:264px minmax(340px,1fr) 292px}.project-menu{position:static;transform:none;max-width:220px}}
+  @media(max-width:900px){html,body{overflow:auto}.shell{height:auto;min-height:100vh}.layout{grid-template-columns:264px 1fr}.inspector{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.workspace{min-height:660px}}
+  @media(max-width:650px){.layout{display:flex;flex-direction:column}.workspace{order:0;min-height:auto}.sidebar{order:1;border-right:0;border-top:1px solid var(--line)}.inspector{order:2}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none"><path d="M7.2 4.5q4.8 1.1 9.6 0v15q-4.8 1.1-9.6 0z" stroke="#0a84ff" stroke-width="1.7" fill="rgba(10,132,255,.12)"/><path d="M9.5 9.5h5M9.5 13h3.6" stroke="#f5f5f7" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+      <div class="name">Bounce</div>
+    </div>
+    <div class="project-menu">
+      <button type="button" class="project-chip" id="projectChip" aria-haspopup="menu" aria-expanded="false">
+        <span id="projectName">Untitled project</span>
+        <span class="project-state" id="projectState">Not saved</span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="menu" id="projectMenu" role="menu">
+        <button type="button" role="menuitem" data-command="new">New Project<kbd>⌘N</kbd></button>
+        <button type="button" role="menuitem" data-command="open">Open Project…<kbd>⌘O</kbd></button>
+        <div class="menu-sep"></div>
+        <button type="button" role="menuitem" data-command="save">Save<kbd>⌘S</kbd></button>
+        <button type="button" role="menuitem" data-command="saveAs">Save As…<kbd>⇧⌘S</kbd></button>
+        <button type="button" role="menuitem" data-command="reveal">Show in Finder<kbd>⇧⌘E</kbd></button>
+        <div id="recentProjects"></div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="undoBtn" title="Undo (⌘Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
+      <button type="button" class="icon-btn" id="redoBtn" title="Redo (⇧⌘Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>
+      <div class="top-sep"></div>
+      <button type="button" class="ghost" id="resetAll" title="Reset current scene settings (undoable)">Reset</button>
+      <button type="button" class="primary" id="exportBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V3m0 0 5 5m-5-5L7 8M5 17v3h14v-3" stroke-linecap="round" stroke-linejoin="round"/></svg> Export MP4</button>
+    </div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="section">
+        <div class="section-head"><div class="section-title">Scene</div></div>
+        <div class="scene-list" id="scenes">
+          <button type="button" class="scene" data-scene="floating"><svg viewBox="0 0 27 48"><rect width="27" height="48" fill="#1f2937"/><path d="M4 9q9.5 2 19 0v30q-9.5 2.5-19 0z" fill="#0a84ff" fill-opacity=".85"/></svg><span>Floating<small>Curved frame</small></span></button>
+          <button type="button" class="scene" data-scene="selfie"><svg viewBox="0 0 27 48"><rect width="27" height="48" fill="#27272a"/><rect x="8.5" y="12" width="10" height="7.5" rx="1.2" fill="#e4e4e7"/><rect x="9.5" y="13" width="8" height="5.5" fill="#52525b"/><rect x="2.5" y="23" width="22" height="13" rx="1.5" fill="#0a84ff" fill-opacity=".85"/></svg><span>Selfie cam<small>Cam + DAW</small></span></button>
+          <button type="button" class="scene" data-scene="video"><svg viewBox="0 0 27 48"><rect width="27" height="48" fill="#27272a"/><rect x="2.5" y="17.5" width="22" height="13" rx="1.5" fill="#0a84ff" fill-opacity=".85"/></svg><span>Video only<small>Flat frame</small></span></button>
+          <button type="button" class="scene" data-scene="full"><svg viewBox="0 0 27 48"><rect width="27" height="48" fill="#0a84ff" fill-opacity=".75"/><path d="M0 30h27M0 36h27M9 0v48" stroke="#18181b" stroke-opacity=".4" stroke-width="1"/></svg><span>Full screen<small>Edge to edge</small></span></button>
+        </div>
+      </section>
+      <section class="section">
+        <div class="section-head"><div class="section-title">Recording</div><span class="section-hint">MP4, MOV, WebM</span></div>
+        <div class="dropzone" id="dropzone">
+          <div class="upload-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9z" fill="currentColor" stroke="none"/></svg></div>
+          <strong>Drop recording</strong><p>or click to browse</p>
+          <input class="file-input" type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,.m4v,.mkv" aria-label="Import Ableton video"/>
+        </div>
+        <div class="file-chip" id="videoChip">
+          <div class="tile">▶</div>
+          <div style="min-width:0;flex:1">
+            <div class="filename" id="videoName">Untitled</div>
+            <div class="details" id="videoMeta">Loading…</div>
+            <div class="progress-track" id="uploadTrack"><div class="progress-bar" id="uploadBar"></div></div>
+          </div>
+          <span class="ready" id="uploadStatus"></span>
+          <label class="chip-replace" title="Replace recording">Replace<input type="file" id="videoReplaceInput" accept="video/mp4,video/quicktime,video/webm,.m4v,.mkv" aria-label="Replace recording"/></label>
+        </div>
+        <div id="selfieImport">
+          <div class="section-head selfie-import"><div class="section-title">Camera</div><span class="section-hint">Optional</span></div>
+          <label class="bg-upload" id="selfieUploadBtn">＋ <span id="selfieImportLabel">Import camera clip</span><input id="selfieInput" type="file" accept="video/mp4,video/quicktime,video/webm,.m4v,.mkv" aria-label="Import camera video"/></label>
+          <div class="file-chip" id="selfieChip" style="margin-top:6px">
+            <div class="tile">◉</div>
+            <div style="min-width:0;flex:1">
+              <div class="filename" id="selfieName">Camera</div>
+              <div class="details" id="selfieMeta">Loading…</div>
+              <div class="progress-track" id="selfieTrack"><div class="progress-bar" id="selfieBar"></div></div>
+            </div>
+            <button type="button" class="reset" id="selfieRemove">Remove</button>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="bgSection">
+        <div class="section-head"><div class="section-title">Background</div><span class="section-hint">Image, video or color</span></div>
+        <div class="bg-grid" id="backgrounds">
+          <label class="bg-option" data-bg="image" title="Upload an image"><img id="imageThumb" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt=""/><span class="tile-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg></span><span>Image</span><button type="button" class="tile-remove" data-remove="image" title="Remove this image" aria-label="Remove background image"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><input type="file" class="color-input" id="bgImageInput" accept="image/png,image/jpeg,image/webp" aria-label="Upload background image"/></label>
+          <label class="bg-option" data-bg="video" title="Upload a video"><img id="videoThumb" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt=""/><span class="tile-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9z" fill="currentColor" stroke="none"/></svg></span><span>Video</span><button type="button" class="tile-remove" data-remove="video" title="Remove this video" aria-label="Remove background video"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><input type="file" class="color-input" id="bgVideoInput" accept="video/mp4,video/quicktime,video/webm,.m4v,.mkv" aria-label="Upload background video"/></label>
+          <label class="bg-option active" data-bg="color" title="Solid color"><img id="colorSwatch" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt=""/><span>Color</span><input type="color" class="color-input" id="bgColorInput" value="#1f3445" aria-label="Background colour"/></label>
+        </div>
+        <div class="bg-trim" id="bgTrim">
+          <div class="control-head"><strong>Loop range</strong><span class="section-hint" id="bgTrimInfo"></span></div>
+          <div class="trim" id="bgTrimBar" aria-label="Background video range"><canvas id="bgTrimStrip" width="560" height="92"></canvas><div class="trim-shade" id="bgTrimShadeL"></div><div class="trim-shade" id="bgTrimShadeR"></div><div class="trim-window" id="bgTrimWindow"><span class="trim-handle" data-edge="start"></span><span class="trim-handle" data-edge="end"></span></div><div class="trim-playhead" id="bgTrimPlayhead"></div></div>
+          <div class="trim-times"><input class="trim-time" id="bgTrimStart" type="text" value="0:00.0" spellcheck="false" autocomplete="off" aria-label="Start of the background video"/><input class="trim-time" id="bgTrimEnd" type="text" value="0:00.0" spellcheck="false" autocomplete="off" aria-label="End of the background video"/></div>
+          <div id="slidersBgSpeed" style="margin-top:8px"></div>
+        </div>
+      </section>
+    </aside>
+    <section class="workspace">
+      <div class="workspace-head"><strong>9:16 · 1080×1920</strong><span id="workspaceHint">Drag preview to pan · Space to play</span></div>
+      <div class="preview-wrap" id="previewWrap">
+        <canvas id="stage" width="540" height="960" aria-label="Vertical floating Ableton-window preview"></canvas>
+        <canvas class="text-layer" id="textLayer" width="1080" height="1920" aria-hidden="true"></canvas>
+        <canvas class="guide-layer" id="guideLayer" width="1080" height="1920" aria-hidden="true"></canvas>
+        <div class="text-sel" id="textSel"></div>
+        <div class="empty-label" id="emptyMessage">Drop a recording to start<small>or click to browse · MP4, MOV, WebM</small></div>
+      </div>
+      <div class="timeline-dock">
+        <div class="transport">
+          <button type="button" class="play" id="playBtn" aria-label="Play or pause" disabled><svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <input type="range" class="timeline" id="scrubber" min="0" max="1000" value="0" disabled aria-label="Seek video" />
+          <div class="time"><span id="timeCurrent">0:00</span> / <span id="timeTotal">0:00</span></div>
+          <button type="button" class="tiny-icon" id="muteBtn" aria-label="Mute or unmute video" title="Mute or unmute"><svg id="speaker" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18 6a9 9 0 0 1 0 12"/></svg></button>
+        </div>
+        <div class="bg-trim" id="clipTrim">
+          <div class="control-head"><strong>Clip range</strong><span class="section-hint" id="clipTrimInfo"></span></div>
+          <div class="trim" id="clipTrimBar" aria-label="Recording range"><canvas id="clipTrimStrip" width="640" height="80"></canvas><div class="trim-shade" id="clipTrimShadeL"></div><div class="trim-shade" id="clipTrimShadeR"></div><div class="trim-window" id="clipTrimWindow"><span class="trim-handle" data-edge="start"></span><span class="trim-handle" data-edge="end"></span></div><div class="trim-playhead" id="clipTrimPlayhead"></div></div>
+          <div class="trim-times"><input class="trim-time" id="clipTrimStart" type="text" value="0:00.0" spellcheck="false" autocomplete="off" aria-label="Start of the recording"/><input class="trim-time" id="clipTrimEnd" type="text" value="0:00.0" spellcheck="false" autocomplete="off" aria-label="End of the recording"/></div>
+        </div>
+      </div>
+      <video id="video" playsinline preload="metadata" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
+      <video id="selfieVideo" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
+      <video id="bgVideo" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
+    </section>
+    <aside class="inspector">
+      <div class="inspector-tabs">
+        <div class="tab-track" id="inspectorTabs" role="tablist">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="layout">Layout</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="look">Look</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="text" id="tabTextBtn">Text<span class="tab-dot"></span></button>
+        </div>
+      </div>
+      <div class="inspector-body">
+        <div class="tab-pane active" data-pane="layout">
+          <section class="control-group">
+            <div class="control-head"><strong id="windowTitle">Window</strong><button type="button" class="reset" data-reset="window">Reset</button></div>
+            <div id="slidersWindow"></div>
+            <div class="sub-head" id="windowCropHead">Framing</div>
+            <div id="slidersWindowCrop"></div>
+          </section>
+          <section class="control-group" id="selfieGroup">
+            <div class="control-head"><strong>Camera window</strong><span class="head-actions"><label class="switch"><input type="checkbox" id="selfieShow" checked/>Show</label><button type="button" class="reset" data-reset="selfie">Reset</button></span></div>
+            <div id="selfieControls">
+              <div class="crop-list" id="aspectChoices"><button type="button" data-aspect="landscape">4:3</button><button type="button" data-aspect="square">Square</button><button type="button" data-aspect="portrait">3:4</button></div>
+              <div id="slidersSelfie"></div>
+              <div class="sub-head">Camera framing</div>
+              <div id="slidersSelfieCrop"></div>
+            </div>
+          </section>
+          <section class="control-group" id="bgPositionBox">
+            <div class="control-head"><strong>Background position</strong><button type="button" class="reset" data-reset="background">Reset</button></div>
+            <div id="slidersBackground"></div>
+            <div class="section-hint" style="margin-top:6px">Or drag around the window in the preview.</div>
+          </section>
+        </div>
+        <div class="tab-pane" data-pane="look">
+          <section class="control-group">
+            <div class="control-head"><strong>Recording color</strong><button type="button" class="reset" data-reset="color">Reset</button></div>
+            <div class="crop-list" id="presets"><button type="button" data-preset="classic">Original</button><button type="button" data-preset="cinematic">Cinematic</button><button type="button" data-preset="punchy">Punchy</button><button type="button" data-preset="clean">Clean</button></div>
+            <div id="slidersColor"></div>
+          </section>
+          <section class="control-group" id="bgLookBox">
+            <div class="control-head"><strong>Background look</strong><button type="button" class="reset" data-reset="bglook">Reset</button></div>
+            <div id="slidersBgLook"></div>
+          </section>
+        </div>
+        <div class="tab-pane" data-pane="text">
+          <section class="control-group" id="textGroup">
+            <div class="control-head"><strong>Text layers</strong><button type="button" class="reset" id="addText">＋ Add text</button></div>
+            <div id="textList"></div>
+            <div class="text-editor" id="textEditor">
+              <div class="crop-list" id="textFonts"><button type="button" data-font="classic">Classic</button><button type="button" data-font="typewriter">Typewriter</button><button type="button" data-font="handwriting">Hand</button><button type="button" data-font="serif">Serif</button></div>
+              <div class="crop-list" id="textStyles"><button type="button" data-style="plain">Plain</button><button type="button" data-style="outline">Outline</button><button type="button" data-style="box">Box</button><button type="button" data-style="soft">Shaded</button></div>
+              <div class="swatches" id="textColors"></div>
+              <div class="slider-line"><label for="textSize">Size</label><div class="slider-wrap"><input type="range" id="textSize" min="28" max="160" step="1" title="Double-click to reset"></div><span class="slider-val" id="textSizeValue"></span></div>
+              <div class="align-row">
+                <button type="button" id="alignH">Center H</button>
+                <button type="button" id="alignV">Center V</button>
+              </div>
+              <div class="section-hint" style="margin-top:8px">Drag in preview to place · snaps to center lines.</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-label="Video export status"><div class="dialog">
+  <div class="dialog-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m9 9 6 3-6 3V9z"/></svg></div>
+  <h3 id="exportHeading">Rendering your video</h3><p id="exportDesc">Creating a vertical MP4 with your selected look and original audio.</p>
+  <div class="big-progress"><div id="exportProgress"></div></div><div class="dialog-status" id="exportStatus">Preparing render…</div>
+  <div class="name-field" id="nameField"><label for="exportName">File name</label><div><input id="exportName" type="text" spellcheck="false" autocomplete="off" value=""/><span>.mp4</span></div></div>
+  <button type="button" id="revealBtn" class="primary" style="display:none">Show in Finder</button>
+  <button type="button" class="ghost" id="closeModal">Close</button>
+</div></div>
+<div class="modal" id="openModal" role="dialog" aria-modal="true" aria-label="Open project"><div class="dialog wide">
+  <h3>Open Project</h3><p>Each project is a folder in Movies › Bounce, holding its videos and exports.</p>
+  <div class="project-list" id="projectList"></div>
+  <button type="button" class="ghost" data-close>Cancel</button>
+</div></div>
+<div class="modal" id="saveModal" role="dialog" aria-modal="true" aria-label="Save project"><div class="dialog left">
+  <h3 id="saveTitle">Save Project</h3><p>Saving makes a folder for the project in Movies › Bounce and moves its videos and exports there. After that, changes save automatically.</p>
+  <div class="name-field"><label for="projectNameInput">Name</label><div><input id="projectNameInput" type="text" spellcheck="false" autocomplete="off" placeholder="Untitled project"/></div></div>
+  <div class="dialog-buttons"><button type="button" class="ghost" data-close>Cancel</button><button type="button" class="primary" id="saveConfirm">Save</button></div>
+</div></div>
+<div class="modal" id="askModal" role="alertdialog" aria-modal="true" aria-labelledby="askTitle"><div class="dialog left">
+  <h3 id="askTitle"></h3><p id="askText"></p>
+  <div class="dialog-buttons"><button type="button" class="ghost" id="askCancel">Cancel</button><button type="button" class="primary" id="askOk"></button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+'use strict';
+// The Mac app tags its user agent; there the page drops web-only behaviour (text selection, link cursors, context menu).
+if(/BounceApp/.test(navigator.userAgent)){document.documentElement.classList.add('native');document.addEventListener('contextmenu',e=>{if(!e.target.closest('input[type=text],textarea'))e.preventDefault()})}
+const defaults = {layout:'floating',scale:100,curve:100,shadow:65,radius:0,brightness:100,contrast:100,saturation:100,warmth:0,clipZoom:100,clipX:88,clipY:50,bgZoom:100,bgX:50,bgY:50,bgBlur:0,bgBrightness:100,bgContrast:100,bgSaturation:100,bgWarmth:0,bgSpeed:100,bgColor:'#1f3445',
+  selfieSize:330,selfieX:0,selfieY:0,selfieFrame:6,selfieOffset:0,selfieAspect:'landscape',selfieShow:true,selfieZoom:100,selfieCropX:50,selfieCropY:50};
+// Scene presets set the layout, every setting and a colour background; the clip and camera clip stay.
+const scenes = {
+  floating:{...defaults},
+  selfie:{...defaults,layout:'selfie',clipX:50,curve:0,shadow:30,radius:12,bgColor:'#dcc400'},
+  // The selfie scene's window, centred, with no camera.
+  video:{...defaults,layout:'video',clipX:50,curve:0,shadow:30,radius:12,bgColor:'#dcc400'},
+  // The recording fills the frame (engine.full_screen): no window shape, background or camera.
+  full:{...defaults,layout:'full',clipX:50,curve:0,shadow:0,radius:0}
+};
+const sceneNames={floating:'Floating',selfie:'Selfie cam',video:'Video only',full:'Full screen'};
+const bgKeys = ['bgZoom','bgX','bgY'], bgLookKeys = ['bgBlur','bgBrightness','bgContrast','bgSaturation','bgWarmth','bgSpeed'];
+const selfieKeys = ['selfieSize','selfieX','selfieY','selfieFrame','selfieOffset','selfieAspect','selfieShow','selfieZoom','selfieCropX','selfieCropY'];
+// Quick looks set the recording's colour only.
+const colorKeys = ['brightness','contrast','saturation','warmth'];
+const presetSettings = {
+  classic:{brightness:100,contrast:100,saturation:100,warmth:0},
+  cinematic:{brightness:91,contrast:109,saturation:84,warmth:-6},
+  punchy:{brightness:104,contrast:127,saturation:129,warmth:10},
+  clean:{brightness:100,contrast:104,saturation:100,warmth:0}
+};
+const specs = [
+  ['scale','Size',60,125,1,'%','slidersWindow'],['curve','Curvature',0,180,1,'%','slidersWindow'],['shadow','Shadow',0,100,1,'%','slidersWindow'],['radius','Corners',0,40,1,'px','slidersWindow'],
+  ['clipZoom','Zoom',100,400,1,'%','slidersWindowCrop'],['clipX','Horizontal',0,100,1,'%','slidersWindowCrop'],['clipY','Vertical',0,100,1,'%','slidersWindowCrop'],
+  ['brightness','Brightness',60,145,1,'%','slidersColor'],['contrast','Contrast',60,160,1,'%','slidersColor'],['saturation','Saturation',0,200,1,'%','slidersColor'],['warmth','Warmth',-70,70,1,'','slidersColor'],
+  ['bgZoom','Zoom',100,300,1,'%','slidersBackground'],['bgX','Horizontal',0,100,1,'%','slidersBackground'],['bgY','Vertical',0,100,1,'%','slidersBackground'],
+  ['bgBlur','Blur',0,40,1,'px','slidersBgLook'],['bgBrightness','Brightness',40,150,1,'%','slidersBgLook'],['bgContrast','Contrast',60,160,1,'%','slidersBgLook'],['bgSaturation','Saturation',0,200,1,'%','slidersBgLook'],['bgWarmth','Warmth',-70,70,1,'','slidersBgLook'],
+  ['bgSpeed','Speed',25,200,5,'%','slidersBgSpeed'],
+  ['selfieSize','Size',160,760,2,'px','slidersSelfie'],['selfieX','Horizontal',-400,400,1,'px','slidersSelfie'],['selfieY','Vertical',-600,600,1,'px','slidersSelfie'],['selfieFrame','Frame',0,30,1,'px','slidersSelfie'],['selfieOffset','Sync',-30,30,.1,'s','slidersSelfie'],
+  ['selfieZoom','Zoom',100,400,1,'%','slidersSelfieCrop'],['selfieCropX','Horizontal',0,100,1,'%','slidersSelfieCrop'],['selfieCropY','Vertical',0,100,1,'%','slidersSelfieCrop']
+];
+// Sliders with a neutral center tick mark.
+const centerTicks = {warmth:0,bgWarmth:0,selfieX:0,selfieY:0,selfieOffset:0,clipX:50,clipY:50,bgX:50,bgY:50,selfieCropX:50,selfieCropY:50};
+const $ = id => document.getElementById(id);
+const canvas=$('stage');
+const video=$('video'), bgVideo=$('bgVideo'), selfieVideo=$('selfieVideo');
+const bg = new Image();
+// The last image and video background chosen, so their tiles switch back to them without another upload.
+let lastImage=null, lastVideo=null;
+// bgSeq discards background uploads the user has since replaced.
+let bgKind='color', bgDur=0, bgObjectUrl=null, bgSeq=0;
+// The camera clip for the selfie window, imported like the recording.
+let selfieFile=null, selfieId=null, selfieUploaded=false, selfiePending=false, selfieDur=0, selfieObjectUrl=null;
+// unsavedExports: exports made before the project's first save, which saving moves into its folder.
+let unsavedExports=[], exportFile='';
+let opts={...defaults}, sourceName='Bounce export', videoId=null, bgId='color', duration=0, uploaded=false, selectedFile=null, objectUrl=null, jobId=null, renderTimer=null, raf=null, uploadPending=false, bgUploadPending=false;
+// Undo / Redo history for settings, text layers, and trim ranges.
+let undoStack=[], redoStack=[];
+function snapshotState(){return {opts:{...opts},texts:savedTexts(),clipTrim:{start:clipTrim.start,end:clipTrim.end,touched:clipTrim.touched},bgTrim:{start:bgTrim.start,end:bgTrim.end,touched:bgTrim.touched}}}
+function updateUndoButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length}
+function pushUndo(){if(restoring)return;const snap=snapshotState();const last=undoStack.at(-1);if(last&&JSON.stringify(last)===JSON.stringify(snap))return;undoStack.push(snap);if(undoStack.length>60)undoStack.shift();redoStack=[];updateUndoButtons()}
+function applySnapshot(snap){restoring=true;opts={...defaults,...snap.opts};texts=readTexts(snap.texts);if(!texts.some(t=>t.id===textSel))textSel=texts.at(-1)?.id??null;clipTrim.set(snap.clipTrim);bgTrim.set(snap.bgTrim);if(duration)clipTrim.update();if(bgDur)bgTrim.update();textUI();renderTexts();updateUI();renderPreview();restoring=false;scheduleAutosave();updateUndoButtons()}
+function undo(){if(!undoStack.length)return;redoStack.push(snapshotState());applySnapshot(undoStack.pop())}
+function redo(){if(!redoStack.length)return;undoStack.push(snapshotState());applySnapshot(redoStack.pop())}
+function switchTab(name){document.querySelectorAll('#inspectorTabs [data-tab]').forEach(b=>{const on=b.dataset.tab===name;b.classList.toggle('active',on);b.setAttribute('aria-selected',on?'true':'false')});document.querySelectorAll('.tab-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===name))}
+// Live snap guides on the preview canvas while dragging text, camera or crop.
+function clearGuides(){const g=$('guideLayer').getContext('2d');g.clearRect(0,0,1080,1920)}
+function drawGuides(lines){const g=$('guideLayer').getContext('2d');g.clearRect(0,0,1080,1920);if(!lines.length)return;g.save();g.strokeStyle='rgba(10,132,255,.9)';g.lineWidth=3;g.setLineDash([12,10]);
+  for(const l of lines){g.beginPath();if(l.v!==undefined){g.moveTo(l.v,l.y0??0);g.lineTo(l.v,l.y1??1920)}else{g.moveTo(l.x0??0,l.h);g.lineTo(l.x1??1080,l.h)}g.stroke()}g.restore()}
+function toast(msg){let t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove('show'),3400)}
+function fmtTenths(seconds){const t=Math.max(0,seconds);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')}
+// Reads a typed time: seconds ("83.5"), m:ss(.s) or h:mm:ss(.s). NaN if it isn't one.
+function parseTime(text){const parts=text.trim().split(':');if(parts.length>3||parts.some(x=>!/^\d*\.?\d+$|^\d+\.$/.test(x)))return NaN;return parts.reduce((total,x)=>total*60+parseFloat(x),0)}
+function fmt(seconds){if(!isFinite(seconds))return '0:00';const t=Math.floor(seconds);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function sliderValue(name,value){if(name==='bgSpeed')return value/100+'×';if(name==='selfieOffset')return (value>0?'+':'')+value.toFixed(1)+' s';if(['bgBlur','radius','selfieSize','selfieFrame'].includes(name))return value+' px';
+  const warm=name==='warmth'||name==='bgWarmth';return (['selfieX','selfieY'].includes(name)||warm) ? (value>0?'+':'')+value+(warm?'':' px') : value+'%'}
+function buildSliders(){for(const [id,label,min,max,step,unit,target] of specs){const root=$(target), line=document.createElement('div');line.className='slider-line';line.id=id+'Line';
+  const tickVal=centerTicks[id], tickHtml=tickVal!==undefined?`<span class="slider-tick" style="left:${((tickVal-min)/(max-min)*100).toFixed(2)}%"></span>`:'';
+  line.innerHTML=`<label for="${id}" title="Double-click to reset">${label}</label><div class="slider-wrap">${tickHtml}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${opts[id]}" title="Double-click to reset"></div><span class="slider-val" id="${id}Value" title="Double-click to reset"></span>`;
+  root.append(line);
+  const input=$(id);
+  input.addEventListener('pointerdown',()=>pushUndo());
+  input.addEventListener('input',e=>{opts[id]=+e.target.value;updateUI();renderPreview()});
+  const resetOne=()=>{const def=scenes[opts.layout][id];if(opts[id]===def)return;pushUndo();opts[id]=def;updateUI();renderPreview()};
+  line.addEventListener('dblclick',resetOne);
+}}
+function updateUI(){for(const [id] of specs){$(id).value=opts[id];$(id+'Value').textContent=sliderValue(id,opts[id]);}
+  document.querySelectorAll('[data-scene]').forEach(e=>e.classList.toggle('active',e.dataset.scene===opts.layout));document.querySelectorAll('[data-aspect]').forEach(e=>e.classList.toggle('active',e.dataset.aspect===opts.selfieAspect));
+  // Only the settings the scene uses are shown.
+  const full=opts.layout==='full';for(const k of ['scale','shadow','radius'])$(k+'Line').style.display=full?'none':'';$('curveLine').style.display=opts.layout==='floating'?'':'none';
+  $('windowTitle').textContent=full?'Crop':'Window';$('windowCropHead').style.display=full?'none':'';$('bgSection').style.display=full?'none':'';$('bgLookBox').style.display=full?'none':'';$('bgPositionBox').style.display=full||bgKind==='color'?'none':'';$('selfieImport').style.display=hasCamera()?'':'none';
+  $('selfieGroup').style.display=opts.layout==='selfie'||selfieFile&&hasCamera()?'':'none';$('selfieShow').checked=opts.selfieShow;$('selfieControls').style.display=opts.selfieShow?'':'none';$('colorSwatch').style.background=$('bgColorInput').value=opts.bgColor;syncSelfie();document.querySelectorAll('[data-preset]').forEach(e=>e.classList.toggle('active',colorKeys.every(k=>presetSettings[e.dataset.preset][k]===opts[k])));
+  $('tabTextBtn').classList.toggle('has-items',texts.some(t=>t.text.trim()));
+  // Speed changes how much of the background a clip uses, so the range and playback rate follow it.
+  if(opts.bgSpeed/100!==bgVideo.defaultPlaybackRate){bgVideo.defaultPlaybackRate=bgVideo.playbackRate=opts.bgSpeed/100;resetBgTrim()}scheduleAutosave()}
+function resetGroup(which){pushUndo();const keys=which==='window'?['scale','curve','shadow','radius','clipZoom','clipX','clipY']:which==='background'?bgKeys:which==='bglook'?bgLookKeys:which==='selfie'?selfieKeys:colorKeys;
+  const base=scenes[opts.layout];for(const k of keys)opts[k]=base[k];updateUI();renderPreview();}
+function centerBackground(){for(const k of bgKeys)opts[k]=defaults[k];updateUI()}
+// Always releases the current background video; the caller loads the next one.
+function setBgKind(kind){bgKind=kind;$('bgTrim').style.display=kind==='video'?'block':'none';$('bgPositionBox').style.display=opts.layout==='full'||kind==='color'?'none':'';
+  bgTrim.token++;bgDur=0;bgVideo.pause();bgVideo.removeAttribute('src');bgVideo.load();if(bgObjectUrl){URL.revokeObjectURL(bgObjectUrl);bgObjectUrl=null}}
+// quiet: part of opening a project, so nothing to autosave.
+function setBackground(src,id,quiet){bgSeq++;bgUploadPending=false;setBgKind('image');lastImage={id,src};setThumb('image',src);const next=new Image();next.onload=()=>{bg.src=next.src;bgId=id;renderPreview();if(!quiet)scheduleAutosave()};next.onerror=()=>toast('Could not load background');next.src=src;markBackground('image')}
+// A plain colour (opts.bgColor) instead of an image.
+function setColorBackground(quiet){bgSeq++;bgUploadPending=false;setBgKind('color');bgId='color';markBackground('color');renderPreview();if(!quiet)scheduleAutosave()}
+function applyScene(name,quiet){if(!quiet)pushUndo();opts={...scenes[name]};setColorBackground(quiet);updateUI();renderPreview()}
+function markBackground(kind){document.querySelectorAll('[data-bg]').forEach(b=>b.classList.toggle('active',b.dataset.bg===kind))}
+// A new or reopened project starts the image and video tiles empty.
+function clearBackgroundTiles(){for(const kind of ['image','video'])clearTile(kind)}
+function clearTile(kind){if(kind==='image')lastImage=null;else lastVideo=null;$(kind+'Thumb').src=$('colorSwatch').getAttribute('src');$(kind+'Thumb').closest('.bg-option').classList.remove('has-thumb')}
+function setThumb(kind,src){$(kind+'Thumb').src=src;$(kind+'Thumb').closest('.bg-option').classList.add('has-thumb')}
+// A video background from the server, with its range; trim is null for a new one.
+function setVideoBackground(id,trim,quiet){setBgKind('video');bgSeq++;bgUploadPending=false;bgId=id;bgTrim.set(trim);
+  lastVideo={id};markBackground('video');$('bgTrimInfo').textContent='Loading…';bgVideo.src='/api/background/'+id;bgVideo.load();if(!quiet)scheduleAutosave()}
+// Shows a clip in the editor. file is the imported File, or {name} for a clip reopened from a project.
+function showClip(file,url,meta){if(objectUrl&&objectUrl!==url)URL.revokeObjectURL(objectUrl);objectUrl=null;selectedFile=file;sourceName=file.name.replace(/\.[^.]+$/,'');
+  video.pause();video.src=url;video.load();$('dropzone').classList.add('compact');$('videoChip').style.display='flex';$('videoName').textContent=file.name;$('videoMeta').textContent=meta;$('emptyMessage').style.display='none'}
+function clearClip(){if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}selectedFile=null;videoId=null;uploaded=false;uploadPending=false;duration=0;sourceName='Bounce export';clipTrim.set(null);$('clipTrim').style.display='none';
+  video.pause();video.removeAttribute('src');video.load();$('dropzone').classList.remove('compact');$('videoChip').style.display='none';$('emptyMessage').style.display='';$('playBtn').disabled=true;$('scrubber').disabled=true;$('scrubber').value=0;$('timeCurrent').textContent=$('timeTotal').textContent='0:00'}
+function onSourceSelected(file){if(!file)return;let ext=file.name.split('.').pop().toLowerCase();if(!['mp4','mov','m4v','webm','mkv'].includes(ext)){toast('Choose an MP4, MOV, WebM or MKV video');return;}if(file.size>16*1024**3){toast('Video is too large (16 GB limit)');return;}
+  const url=URL.createObjectURL(file);clipTrim.set(null);showClip(file,url,(file.size/1024/1024).toFixed(1)+' MB · loading metadata');objectUrl=url;uploaded=false;videoId=null;uploadPending=true;$('uploadTrack').style.display='block';$('uploadBar').style.width='0%';$('uploadStatus').textContent='';$('emptyMessage').style.display='none';
+  const fd=new FormData();fd.append('file',file);const xhr=new XMLHttpRequest();xhr.open('POST','/api/video');xhr.upload.onprogress=e=>{if(e.lengthComputable){$('uploadBar').style.width=(e.loaded/e.total*100).toFixed(1)+'%';$('uploadStatus').textContent=Math.round(e.loaded/e.total*100)+'%'}};
+  xhr.onload=()=>{if(file!==selectedFile)return;uploadPending=false;try{const result=JSON.parse(xhr.responseText);if(xhr.status<300){videoId=result.id;uploaded=true;scheduleAutosave();$('uploadStatus').textContent='✓';$('videoMeta').textContent=`${fmt(result.duration)} · ${result.width}×${result.height}`;$('uploadTrack').style.display='none';}else{toast(result.detail||'Upload failed');$('uploadStatus').textContent='!'}}catch(e){toast('Could not read upload response')}};
+  xhr.onerror=()=>{uploadPending=false;toast('Upload failed. Is the local app running?')};xhr.send(fd);
+}
+// Camera clip: file is the imported File, or {name} when reopened from a project.
+function showSelfie(file,url){if(selfieObjectUrl&&selfieObjectUrl!==url)URL.revokeObjectURL(selfieObjectUrl);selfieObjectUrl=null;selfieFile=file;selfieDur=0;
+  selfieVideo.pause();selfieVideo.src=url;selfieVideo.load();$('selfieChip').style.display='flex';$('selfieName').textContent=file.name;$('selfieMeta').textContent='Loading…';$('selfieImportLabel').textContent='Replace camera video';updateUI()}
+function clearSelfie(){if(selfieObjectUrl){URL.revokeObjectURL(selfieObjectUrl);selfieObjectUrl=null}selfieFile=null;selfieId=null;selfieUploaded=false;selfiePending=false;selfieDur=0;
+  selfieVideo.pause();selfieVideo.removeAttribute('src');selfieVideo.load();$('selfieChip').style.display='none';$('selfieImportLabel').textContent='Import camera video';updateUI();renderPreview()}
+function onSelfieSelected(file){if(!file)return;if(!/\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)){toast('Choose an MP4, MOV, WebM or MKV video');return}if(file.size>16*1024**3){toast('Video is too large (16 GB limit)');return}
+  const url=URL.createObjectURL(file);showSelfie(file,url);selfieObjectUrl=url;selfieId=null;selfieUploaded=false;selfiePending=true;$('selfieTrack').style.display='block';$('selfieBar').style.width='0%';
+  const fd=new FormData();fd.append('file',file);const xhr=new XMLHttpRequest();xhr.open('POST','/api/video');xhr.upload.onprogress=e=>{if(e.lengthComputable)$('selfieBar').style.width=(e.loaded/e.total*100).toFixed(1)+'%'};
+  xhr.onload=()=>{if(file!==selfieFile)return;selfiePending=false;$('selfieTrack').style.display='none';try{const result=JSON.parse(xhr.responseText);if(xhr.status<300){selfieId=result.id;selfieUploaded=true;scheduleAutosave()}else toast(result.detail||'Camera upload failed')}catch(e){toast('Could not read upload response')}};
+  xhr.onerror=()=>{if(file===selfieFile)selfiePending=false;toast('Upload failed. Is the local app running?')};xhr.send(fd)}
+function selfieReady(){return opts.selfieShow&&!!selfieFile&&selfieVideo.readyState>=2&&selfieVideo.videoWidth>0}
+// Same timing as engine.SelfieVideo: recording time plus the offset, holding the first or last frame outside the camera clip.
+function syncSelfie(force){if(!selfieFile||!selfieDur||!opts.selfieShow)return;const t=(selectedFile?video.currentTime:0)+opts.selfieOffset,target=Math.min(Math.max(t,0),selfieDur-.05);
+  if(selectedFile&&!video.paused&&!video.ended&&t>=0&&t<selfieDur){if(selfieVideo.paused)selfieVideo.play().catch(()=>{});if(selfieVideo.seeking)return;const drift=selfieVideo.currentTime-target;
+    if(Math.abs(drift)>.5)selfieVideo.currentTime=target;else{const nudged=Math.round((1-Math.max(-.1,Math.min(.1,drift)))*50)/50;if(selfieVideo.playbackRate!==nudged)selfieVideo.playbackRate=nudged}}
+  else{if(!selfieVideo.paused)selfieVideo.pause();selfieVideo.playbackRate=1;if(force||Math.abs(selfieVideo.currentTime-target)>.02)selfieVideo.currentTime=target}}
+function bgSource(){if(bgKind==='color')return null;if(bgKind==='video')return bgVideo.readyState>=2&&bgVideo.videoWidth?{el:bgVideo,w:bgVideo.videoWidth,h:bgVideo.videoHeight}:null;return bg.complete&&bg.naturalWidth?{el:bg,w:bg.naturalWidth,h:bg.naturalHeight}:null}
+// Cover the frame, then zoom and pan; same math as engine.cover_box.
+function bgLayout(W,H,s){const ratio=Math.max(W/s.w,H/s.h)*opts.bgZoom/100,iw=s.w*ratio,ih=s.h*ratio;return {iw,ih,x:(W-iw)*opts.bgX/100,y:(H-ih)*opts.bgY/100}}
+// Same mapping as engine.BackgroundVideo: clip time t shows the range start plus t, wrapping at the range end.
+function bgTimeAt(t){const len=bgTrim.end-bgTrim.start;return bgTrim.start+(len>0?t*opts.bgSpeed/100%len:0)}
+function syncBg(force){if(bgKind!=='video'||!bgDur)return;const rate=opts.bgSpeed/100,target=bgTimeAt(selectedFile?Math.max(0,video.currentTime-clipTrim.start):0);
+  if(selectedFile&&!video.paused&&!video.ended){if(bgVideo.paused)bgVideo.play().catch(()=>{});
+    // A seek stalls a playing video while it decodes from a keyframe; seeking again during that stall never catches up and
+    // starves the clip's decoder. So seek only to loop or after a jump, and absorb small drift by nudging the playback rate.
+    if(bgVideo.seeking)return;const drift=bgVideo.currentTime-target;
+    if(Math.abs(drift)>Math.min(1,(bgTrim.end-bgTrim.start)/2))bgVideo.currentTime=target;
+    else{const nudged=Math.round(rate*(1-Math.max(-.1,Math.min(.1,drift)))*50)/50;if(bgVideo.playbackRate!==nudged)bgVideo.playbackRate=nudged}}
+  else{if(!bgVideo.paused)bgVideo.pause();bgVideo.playbackRate=rate;if(force||Math.abs(bgVideo.currentTime-target)>.02)bgVideo.currentTime=target}}
+// A range picker over a filmstrip, built from the elements named p+'Bar', p+'Window' and so on. o: dur() the clip's length, el the video
+// it previews, max() the longest range allowed, info(len) its label, done() after a drag.
+function trimmer(p,o){const r={start:0,end:0,touched:false,token:0},bar=$(p+'Bar');
+  // range: a saved {start, end, touched}, or null for a new clip.
+  r.set=range=>{r.start=+range?.start||0;r.end=+range?.end||0;r.touched=!!range?.touched};
+  r.update=()=>{const d=o.dur();if(!d)return;const pct=t=>t/d*100+'%',len=r.end-r.start;
+    $(p+'Window').style.left=pct(r.start);$(p+'Window').style.width=pct(len);$(p+'ShadeL').style.width=pct(r.start);$(p+'ShadeR').style.left=pct(r.end);
+    for(const [id,t] of [['Start',r.start],['End',r.end]])if(document.activeElement!==$(p+id))$(p+id).value=fmtTenths(t);$(p+'Info').textContent=o.info(len);r.playhead()};
+  r.playhead=()=>{const d=o.dur();if(d)$(p+'Playhead').style.left=o.el.currentTime/d*100+'%'};
+  // An untouched range is as long as allowed; a chosen one only shrinks to fit.
+  r.reset=()=>{const d=o.dur();if(!d)return;if(!r.touched){r.start=0;r.end=o.max()}else{r.start=Math.min(r.start,Math.max(0,d-.5));r.end=Math.min(r.end,d,r.start+o.max());if(r.end<=r.start)r.end=Math.min(d,r.start+o.max())}r.update()};
+  // Thumbnails come from a second element so building them never moves the preview's frame. first(v) runs on the first thumbnail.
+  r.strip=async(url,first)=>{const token=++r.token,c=$(p+'Strip'),g=c.getContext('2d'),n=8,tw=c.width/n,v=document.createElement('video');
+    g.fillStyle='#1b1f2a';g.fillRect(0,0,c.width,c.height);v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;await settle(v,'loadeddata');
+    for(let i=0;i<n&&token===r.token&&v.videoWidth;i++){v.currentTime=o.dur()*(i+.5)/n;await settle(v,'seeked');if(token!==r.token)break;
+      const s=Math.max(tw/v.videoWidth,c.height/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;g.save();g.beginPath();g.rect(i*tw,0,tw,c.height);g.clip();g.drawImage(v,i*tw+(tw-w)/2,(c.height-h)/2,w,h);g.restore();
+      if(i===0&&first)first(v)}
+    v.removeAttribute('src');v.load()};
+  const timeAt=e=>{const b=bar.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*o.dur()};let drag=null;
+  // Moves the dragged edge (or the whole window) and seeks the preview to the frame at that edge.
+  const move=t=>{const d=o.dur(),len=r.end-r.start,minLen=Math.min(.5,d),maxLen=o.max();let shown;
+    if(drag.mode==='start'){r.start=Math.max(0,r.end-maxLen,Math.min(t,r.end-minLen));shown=r.start}
+    else if(drag.mode==='end'){r.end=Math.min(d,r.start+maxLen,Math.max(t,r.start+minLen));shown=r.end}
+    else{r.start=Math.max(0,Math.min(d-len,t-drag.offset));r.end=r.start+len;shown=r.start}
+    r.update();o.el.currentTime=Math.min(shown,d-.05)};
+  // What a press at the pointer would drag: an edge within 10 px (the nearer one), the window, or outside it. Worked out from
+  // the position rather than the element hit, so the cursor and the drag always agree, even over the thin handles.
+  const zone=e=>{const d=o.dur();if(!d)return null;const b=bar.getBoundingClientRect(),x=e.clientX-b.left,s=r.start/d*b.width,en=r.end/d*b.width,ds=Math.abs(x-s),de=Math.abs(x-en);
+    if(Math.min(ds,de)<=10)return ds<de||ds===de&&x<s?'start':'end';return x>s&&x<en?'move':'outside'};
+  const cursors={start:'ew-resize',end:'ew-resize',move:'grab',outside:'pointer'};
+  const setCursor=mode=>{bar.style.cursor=drag?(drag.mode==='move'?'grabbing':'ew-resize'):cursors[mode]||'default'};
+  bar.addEventListener('pointerdown',e=>{if(!o.dur())return;e.preventDefault();pushUndo();if(!video.paused)togglePlay();o.el.pause();const t=timeAt(e),edge=zone(e);
+    // Clicking outside the window centres it there.
+    drag={mode:edge==='start'||edge==='end'?edge:'move',offset:t>=r.start&&t<=r.end?t-r.start:(r.end-r.start)/2};bar.setPointerCapture(e.pointerId);setCursor();move(t)});
+  bar.addEventListener('pointermove',e=>{if(drag)move(timeAt(e));else setCursor(zone(e))});
+  const end=e=>{if(!drag)return;drag=null;setCursor(e&&zone(e));r.touched=true;o.done();scheduleAutosave()};
+  // Typed times: the typed edge goes exactly there (within the clip), and the other edge moves if it must to keep the range
+  // between half a second and max() long. Enter or leaving the field applies it; Escape puts the old time back.
+  const typed=(edge,t)=>{const d=o.dur();if(!d)return;pushUndo();const minLen=Math.min(.5,d),maxLen=o.max(),clampTo=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+    if(edge==='start'){r.start=clampTo(t,0,d-minLen);r.end=clampTo(r.end,r.start+minLen,Math.min(d,r.start+maxLen))}
+    else{r.end=clampTo(t,minLen,d);r.start=clampTo(r.start,Math.max(0,r.end-maxLen),r.end-minLen)}
+    if(!video.paused)togglePlay();o.el.pause();r.touched=true;r.update();o.el.currentTime=Math.min(edge==='start'?r.start:r.end,d-.05);o.done();scheduleAutosave()};
+  for(const edge of ['start','end']){const input=$(p+(edge==='start'?'Start':'End'));
+    input.addEventListener('change',()=>{const t=parseTime(input.value);if(isNaN(t)||!o.dur()){input.classList.add('bad');setTimeout(()=>input.classList.remove('bad'),900);r.update()}else typed(edge,t);
+      input.value=fmtTenths(edge==='start'?r.start:r.end)});
+    input.addEventListener('keydown',e=>{if(e.key==='Enter')input.blur();else if(e.key==='Escape'){input.value=fmtTenths(edge==='start'?r.start:r.end);input.blur()}});
+    input.addEventListener('focus',()=>input.select())}bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+  return r}
+const settle=(el,ev)=>new Promise(done=>{const timer=setTimeout(done,4000);el.addEventListener(ev,()=>{clearTimeout(timer);done()},{once:true});el.addEventListener('error',()=>{clearTimeout(timer);done()},{once:true})});
+// The part of the recording the export uses; the preview plays only that.
+const clipTrim=trimmer('clipTrim',{dur:()=>duration,el:video,max:()=>duration,info:len=>fmtTenths(len)+' of '+fmtTenths(duration),
+  done:()=>{resetBgTrim();showTime();syncSelfie(true)}});
+function clipLen(){return duration?clipTrim.end-clipTrim.start:0}
+// The part of a video background the export loops, at most as long as the export (at bgSpeed).
+const bgTrim=trimmer('bgTrim',{dur:()=>bgDur,el:bgVideo,max:()=>clipLen()?Math.min(bgDur,clipLen()*opts.bgSpeed/100):bgDur,
+  info:len=>{const loops=clipLen()*opts.bgSpeed/100/len;return clipLen()&&loops>1.01?`${fmtTenths(len)} · loops ×${loops.toFixed(1)}`:fmtTenths(len)+' used'},done:()=>syncBg(true)});
+function resetBgTrim(){bgTrim.reset();syncBg(true)}
+// The transport shows time within the clip range.
+function showTime(){const len=clipLen(),t=Math.max(0,video.currentTime-clipTrim.start);$('scrubber').value=len?Math.round(Math.min(1,t/len)*1000):0;$('timeCurrent').textContent=fmt(t);$('timeTotal').textContent=fmt(len);clipTrim.playhead()}
+// The preview is composited on the GPU with the export's maths: engine.cover_box, finish_background, prepare_stage, warp_maps and compose.
+// The videos go straight into textures. Canvas 2D needed pixel read-backs (and WebGL uploads of 2D canvases) for colour and blur,
+// and each one makes WebKit wait for all pending video drawing; with two videos playing that stopped the preview.
+const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:true});
+const shaderHead=`precision highp float;uniform vec2 res;uniform float ratio;uniform vec4 panel;uniform float curve,radius,fill;uniform vec4 selfie;uniform float selfieFrame,hasSelfie;
+// Output pixel in the 1080×1920 export frame, y down.
+vec2 outPos(){return vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/ratio;}
+// engine.warp_maps for point q inside the panel: xy = position in the cropped clip, z = edge alpha, w = edge shade.
+vec4 warp(vec2 q){float w=panel.z,h=panel.w,f=w/832.,vy=q.y/max(1.,h-1.)*2.-1.,side=(5.+23.*vy*vy)*f*curve,span=max(1.,w-1.-2.*side);
+  float u=(q.x-side)/span*2.-1.,top=25.*f*curve*u*u,bottom=h-1.-31.*f*curve*u*u,v=(q.y-top)/max(1.,bottom-top);
+  // The engine softens the mask edge with a σ = 0.9·f blur. edge: distance inside the outline, with rounded corners.
+  // fill: the panel is the whole frame, whose blurred edges stay opaque.
+  float r=radius*f;vec2 d=vec2(r-(1.-abs(u))*span*.5,r-min(v,1.-v)*(bottom-top));
+  float edge=r-length(max(d,0.))-min(max(d.x,d.y),0.),uu=clamp(u,-1.,1.),k=min(.96,.91*curve);
+  return vec4(((k>.001?asin(k*uu)/asin(k):uu)+1.)*.5,clamp(v,0.,1.),fill>.5?1.:smoothstep(-1.5*f,1.5*f,edge),max(.77,1.03-.2*curve*uu*uu));}
+bool inPanel(vec2 q){return q.x>=0.&&q.y>=0.&&q.x<panel.z&&q.y<panel.w;}
+// engine.rounded_alpha: signed distance from p to a rounded rectangle at the origin; coverage is .5 - distance.
+float rrect(vec2 p,vec2 size,float r){r=min(r,min(size.x,size.y)*.5);vec2 q=abs(p-size*.5)-size*.5+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+// The selfie window at output point p: its frame (outer) and its picture (inner), as in engine.prepare_stage.
+float selfieOuter(vec2 p){return clamp(.5-rrect(p-selfie.xy+selfieFrame,selfie.zw+2.*selfieFrame,radius)*ratio,0.,1.);}
+float selfieInner(vec2 p){return clamp(.5-rrect(p-selfie.xy,selfie.zw,max(0.,radius-selfieFrame))*ratio,0.,1.);}
+// engine.apply_filters, l = (saturation, gain, offset, warmth): BT.601 saturation, clamp, then contrast/brightness and warmth.
+vec3 look(vec3 c,vec4 l){vec3 v=c*255.;float g=dot(v,vec3(.299,.587,.114));v=clamp(g+(v-g)*l.x,0.,255.)*l.y+l.z+vec3(l.w,0.,-l.w);return clamp(v/255.,0.,1.);}
+`;
+const shaders={
+  // engine.cover_box: the background before blur and colour.
+  background:'uniform sampler2D src;uniform vec4 cover;void main(){gl_FragColor=vec4(texture2D(src,cover.xy+outPos()/vec2(1080.,1920.)*cover.zw).rgb,1.);}',
+  // prepare_stage: the panel's mask, dropped by `drop` px, before it is blurred into the shadow.
+  shadowMask:'uniform float drop;void main(){vec2 p=outPos()-vec2(0.,drop),q=p-panel.xy;float a=inPanel(q)?warp(q).z:0.;if(hasSelfie>.5)a=max(a,selfieOuter(p));gl_FragColor=vec4(a);}',
+  // One direction of a Gaussian blur (σ in canvas px), edges clamped.
+  blur:'uniform sampler2D src;uniform vec2 dir;uniform float sigma;void main(){vec2 uv=gl_FragCoord.xy/res;vec4 sum=vec4(0);float total=0.,r=ceil(sigma*3.);for(int i=-64;i<=64;i++){float x=float(i);if(abs(x)>r)continue;float w=exp(-x*x/(2.*sigma*sigma));sum+=texture2D(src,uv+dir*x)*w;total+=w;}gl_FragColor=sum/total;}',
+  // compose: coloured background (hasBg 2: a plain colour), shadow, the warped, coloured, shaded clip (or the empty placeholder),
+  // then the selfie window (hasSelfie 1: an empty placeholder, 2: the camera clip).
+  final:'uniform sampler2D bgTex,shadowTex,clipTex,selfieTex;uniform vec4 bgLook,clipLook,crop,bgColor,selfieCrop;uniform float shadowAmount,hasBg,hasClip;void main(){vec2 uv=gl_FragCoord.xy/res;'+
+    'vec3 c=hasBg>1.5?look(bgColor.rgb,bgLook):hasBg>.5?look(texture2D(bgTex,uv).rgb,bgLook):vec3(.122,.204,.271);c=mix(c,vec3(8.,22.,40.)/255.,texture2D(shadowTex,uv).r*shadowAmount);'+
+    'vec2 q=outPos()-panel.xy;if(inPanel(q)){vec4 m=warp(q);vec3 p=hasClip>.5?clamp(look(texture2D(clipTex,crop.xy+m.xy*crop.zw).rgb,clipLook)*m.w+vec3(2.,4.,6.)/255.,0.,1.)'+
+    ':(mod(q.y-23.,panel.w/15.)<2.?vec3(.263,.294,.376):vec3(.129,.153,.216));c=mix(c,p,m.z);}'+
+    'if(hasSelfie>.5){vec2 o=outPos();c=mix(c,vec3(246.)/255.,selfieOuter(o));'+
+    'vec3 cam=hasSelfie>1.5?texture2D(selfieTex,selfieCrop.xy+clamp((o-selfie.xy)/selfie.zw,0.,1.)*selfieCrop.zw).rgb:vec3(.129,.153,.216);c=mix(c,cam,selfieInner(o));}gl_FragColor=vec4(c,1.);}'
+};
+const programs={},targets=[],textures={};let imageUploaded=null,shadowKey=null;
+if(gl){const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}',compile=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s};
+  for(const [name,fs] of Object.entries(shaders)){const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,shaderHead+fs));gl.linkProgram(prog);programs[name]=prog}
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  for(const name of ['bg','clip','selfie'])textures[name]=newTexture();
+  // Background, background scratch, shadow, shadow scratch.
+  for(let i=0;i<4;i++){const t=newTexture(),f=gl.createFramebuffer();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);targets.push({t,f})}}
+function newTexture(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
+// Draws one full-canvas pass. Uniforms: numbers and 2/4-arrays are floats; {tex} binds a texture to the next unit.
+function pass(name,target,uniforms){const prog=programs[name];gl.useProgram(prog);const at=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.f:null);let unit=0;
+  for(const [k,v] of Object.entries(uniforms)){const u=gl.getUniformLocation(prog,k);if(v&&v.tex){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,v.tex);gl.uniform1i(u,unit++)}else if(Array.isArray(v))(v.length===2?gl.uniform2fv:gl.uniform4fv).call(gl,u,v);else gl.uniform1f(u,v)}
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+function upload(t,el){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el)}
+function lookUniform(saturation,contrast,brightness,warmth){const C=contrast/100,B=brightness/100;return [saturation/100,B*C,B*127.5*(1-C),warmth*.35]}
+// engine.cover_crop as fractions of a sw×sh clip: the largest region of the shape of `rect`, zoomed in and placed.
+function coverCrop(sw,sh,rect,zoom,fx,fy){const a=rect[2]/rect[3],cw=Math.min(sw,sh*a)/zoom,ch=cw/a;return [(sw-cw)*fx/sw,(sh-ch)*fy/sh,cw/sw,ch/sh]}
+// engine.crop_coords: the recording's crop, the panel's shape so it is never stretched.
+function cropUniform(panel){return coverCrop(video.videoWidth||16,video.videoHeight||10,panel,opts.clipZoom/100,opts.clipX/100,opts.clipY/100)}
+// engine.full_screen: the full layout's window is flat and edge to edge, whatever its settings.
+function shape(){return opts.layout==='full'?{scale:1,curve:0,shadow:0,radius:0}:{scale:opts.scale/100,curve:opts.curve/100,shadow:opts.shadow/100,radius:opts.radius}}
+// engine.geometry: the frame in the full layout; the selfie and video layouts fit the clip's shape (16:10 before one is imported)
+// into a 920×1500 box, centred in the video layout or when the selfie camera is off.
+function panelRect(){if(opts.layout==='full')return [0,0,1080,1920];const scale=opts.scale/100;let pw=832*scale,ph=1300*scale,cy=960;
+  if(opts.layout!=='floating'){const cw=video.videoWidth||16,ch=video.videoHeight||10,fit=Math.min(920/cw,1500/ch)*scale;pw=cw*fit;ph=ch*fit;cy=opts.layout==='selfie'&&opts.selfieShow?1100:960}
+  pw=Math.floor(pw/2)*2;ph=Math.floor(ph/2)*2;return [Math.floor(540-pw/2),Math.floor(cy-ph/2),pw,ph]}
+const selfieAspects={landscape:4/3,square:1,portrait:3/4};
+// engine.selfie_geometry: the picture, centred above the panel with its frame 26 px clear of it.
+function selfieRect(panel){const w=Math.floor(opts.selfieSize/2)*2,h=Math.max(2,Math.floor(w/selfieAspects[opts.selfieAspect]/2)*2),f=Math.floor(opts.selfieFrame);
+  return [Math.floor(panel[0]+panel[2]/2+opts.selfieX-w/2),Math.floor(panel[1]-26-f-h+opts.selfieY),w,h]}
+// The camera clip's crop, the window's shape, as fractions.
+function selfieCropUniform(rect){return coverCrop(selfieVideo.videoWidth||1,selfieVideo.videoHeight||1,rect,opts.selfieZoom/100,opts.selfieCropX/100,opts.selfieCropY/100)}
+// Whether the scene has a camera window at all.
+function hasCamera(){return opts.layout==='floating'||opts.layout==='selfie'}
+// The camera window: 0 hidden, 1 an empty placeholder, 2 the camera clip.
+function selfieMode(){return !opts.selfieShow||!hasCamera()?0:selfieReady()?2:opts.layout==='selfie'||selfieFile?1:0}
+function renderPreview(){if(!gl)return;const W=canvas.width,H=canvas.height,ratio=W/1080,look=shape(),scale=look.scale,panel=panelRect(),selfieOn=selfieMode();
+  const common={res:[W,H],ratio,panel,curve:look.curve,radius:look.radius,fill:opts.layout==='full'?1:0,selfie:selfieRect(panel),selfieFrame:Math.floor(opts.selfieFrame),hasSelfie:selfieOn};gl.viewport(0,0,W,H);
+  // Video frames are uploaded on every draw; an image only when it changes.
+  const s=bgSource();
+  if(s){if(s.el===bgVideo||bg.src!==imageUploaded){upload(textures.bg,s.el);imageUploaded=s.el===bgVideo?null:bg.src}
+    const l=bgLayout(1080,1920,s);pass('background',targets[0],{...common,src:{tex:textures.bg},cover:[-l.x/l.iw,-l.y/l.ih,1080/l.iw,1920/l.ih]});
+    const sigma=opts.bgBlur*ratio;if(sigma>0){pass('blur',targets[1],{...common,src:{tex:targets[0].t},dir:[1/W,0],sigma});pass('blur',targets[0],{...common,src:{tex:targets[1].t},dir:[0,1/H],sigma})}}
+  // The shadow depends only on the panel's shape, so it is blurred again only when that changes.
+  const shadowSigma=31*scale*ratio,key=JSON.stringify(common);
+  if(key!==shadowKey){shadowKey=key;pass('shadowMask',targets[2],{...common,drop:Math.max(4,Math.floor(18*scale))});
+    pass('blur',targets[3],{...common,src:{tex:targets[2].t},dir:[1/W,0],sigma:shadowSigma});pass('blur',targets[2],{...common,src:{tex:targets[3].t},dir:[0,1/H],sigma:shadowSigma})}
+  const hasClip=video.readyState>=2&&video.videoWidth>0;if(hasClip)upload(textures.clip,video);if(selfieOn===2)upload(textures.selfie,selfieVideo);
+  const hex=opts.bgColor,bgColor=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).concat(1);
+  pass('final',null,{...common,bgTex:{tex:targets[0].t},shadowTex:{tex:targets[2].t},clipTex:{tex:textures.clip},selfieTex:{tex:textures.selfie},selfieCrop:selfieCropUniform(common.selfie),bgColor,hasBg:bgKind==='color'?2:s?1:0,hasClip:hasClip?1:0,shadowAmount:look.shadow*.9,
+    bgLook:lookUniform(opts.bgSaturation,opts.bgContrast,opts.bgBrightness,opts.bgWarmth),clipLook:lookUniform(opts.saturation,opts.contrast,opts.brightness,opts.warmth),crop:cropUniform(panel)})}
+// WebKit reports loadeddata before the frame can be drawn (often while a second video decodes), so draw again once one is presented.
+function renderOnFrame(v){renderPreview();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>renderPreview());else setTimeout(renderPreview,200)}
+function paint(){if(!video.paused&&clipTrim.end<duration&&video.currentTime>=clipTrim.end){video.pause();video.currentTime=clipTrim.end}
+  if(!video.paused&&!video.ended){syncBg();syncSelfie();bgTrim.playhead();showTime();renderPreview();raf=requestAnimationFrame(paint)}else raf=null}
+async function togglePlay(){if(!selectedFile)return;if(video.paused){if(video.currentTime<clipTrim.start||video.currentTime>=clipTrim.end-.05)video.currentTime=clipTrim.start;try{await video.play();$('playIcon').innerHTML='<path d="M7 5h4v14H7zm7 0h4v14h-4z"/>';syncBg(true);syncSelfie(true);if(!raf)raf=requestAnimationFrame(paint)}catch(e){toast('Could not play preview')}}else{video.pause();$('playIcon').innerHTML='<path d="M8 5v14l11-7z"/>';syncBg(true);syncSelfie(true);renderPreview()}}
+async function startExport(){if(!selectedFile){toast('Import an Ableton clip first');$('videoInput').click();return}if(bgUploadPending){toast('Background is still importing');return}if(uploadPending){toast('The clip is still importing');return}if(!uploaded){toast('Video upload failed. Reimport your clip.');return}
+  if(selfiePending){toast('The camera clip is still importing');return}if(selfieFile&&!selfieUploaded){toast('The camera clip did not import. Import it again or remove it.');return}
+  $('exportModal').classList.add('open');$('exportHeading').textContent='Rendering your video';$('exportDesc').textContent='Exporting 1080×1920 H.264 MP4 with your original audio.';$('exportProgress').style.width='0%';$('exportStatus').textContent='Starting export…';$('revealBtn').style.display='none';$('nameField').style.display='none';exportFile='';
+  try{const res=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video_id:videoId,project_id:projectId,name:projectId?projectName:sourceName,background_id:bgId,selfie_id:selfieFile&&opts.selfieShow&&hasCamera()?selfieId:null,overlay:textOverlay(),settings:{...opts,start:clipTrim.start,duration:clipLen(),...bgKind==='video'?{bgStart:bgTrim.start,bgEnd:bgTrim.end}:{}}})});const data=await res.json();if(!res.ok)throw Error(data.detail||'Render failed');jobId=data.id;pollExport()}catch(err){$('exportHeading').textContent='Export failed';$('exportStatus').textContent=err.message}}
+async function pollExport(){clearTimeout(renderTimer);if(!jobId)return;try{let res=await fetch('/api/render/'+jobId),data=await res.json();if(!res.ok)throw Error(data.detail||'Could not check export');$('exportProgress').style.width=data.progress+'%';$('exportStatus').textContent=data.state==='queued'?'Queued for export…':data.state==='rendering'?'Rendering · '+Math.floor(data.progress)+'%':data.state==='complete'?'Finished · ready to download':data.error||'Export failed';
+    if(data.state==='complete'){$('exportHeading').textContent='Your video is ready';$('exportDesc').textContent=`Saved in ${data.folder.split('/').join(' › ')}, with the audio from your original clip.`;
+      exportFile=data.file;$('exportName').value=data.file.replace(/\.mp4$/i,'');if(!projectId)unsavedExports.push(jobId);$('nameField').style.display='block';$('revealBtn').style.display='flex';$('closeModal').textContent='Done';}
+    else if(data.state==='error'){$('exportHeading').textContent='Export failed';}
+    else renderTimer=setTimeout(pollExport,1200);
+  }catch(err){$('exportStatus').textContent=err.message;renderTimer=setTimeout(pollExport,2500)}}
+function cleanName(){return $('exportName').value.replace(/[\u0000-\u001f/\\:]/g,'').trim().replace(/\.mp4$/i,'')||'Bounce export'}
+// Renames the finished export to the name in the dialog, if it changed.
+async function renameExport(){if(!exportFile||cleanName()+'.mp4'===exportFile)return;
+  try{const r=await fetch(`/api/render/${jobId}/name`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:cleanName()})}),d=await r.json();if(!r.ok)throw Error(d.detail||'Could not rename the export');exportFile=d.file;$('exportName').value=d.file.replace(/\.mp4$/i,'')}
+  catch(err){toast(err.message)}}
+// Shows an export ({job_id}), a project's folder ({project_id}) or the library ({}) in Finder.
+async function reveal(target){try{const r=await fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(target)});if(!r.ok)throw Error((await r.json()).detail||'Could not show it in Finder')}catch(err){toast(err.message)}}
+// Text: TikTok-style captions burned into the export. The editor draws them on textLayer and the export gets that picture as a
+// PNG, so the export shows exactly what the preview does. x, y: the centre of the block in the 1080×1920 frame.
+let texts=[],textSel=null,textSeq=0;
+const textFonts={classic:'700 {s}px -apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif',typewriter:'400 {s}px "American Typewriter","Courier New",monospace',
+  handwriting:'400 {s}px "Marker Felt","Bradley Hand",cursive',serif:'700 {s}px Didot,"Bodoni 72",Georgia,serif'};
+const textStyles=['plain','outline','box','soft'],textColors=['#ffffff','#000000','#fe2c55','#ff8a00','#f7d038','#25d366','#25f4ee','#3d7bff','#a259ff','#ff7ab6'];
+const xIcon='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+// Texts from a saved project, checked like any other input.
+function readTexts(list){const num=(v,lo,hi,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.min(hi,Math.max(lo,+v)):d;
+  return (Array.isArray(list)?list:[]).filter(t=>t&&typeof t.text==='string').map(t=>({id:++textSeq,text:t.text.slice(0,500),font:textFonts[t.font]?t.font:'classic',
+    style:textStyles.includes(t.style)?t.style:'outline',color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#ffffff',size:num(t.size,28,160,64),x:num(t.x,0,1080,540),y:num(t.y,0,1920,330)}))}
+function savedTexts(){return texts.map(({id,...t})=>t)}
+// Lines wrap at 900 px. Each line has its box (for the Box and Shaded styles); boxes are a line apart so they join up.
+function textLayout(g,t){g.font=textFonts[t.font].replace('{s}',t.size);const lines=[];
+  for(const para of t.text.split('\n')){let line='';for(const word of para.split(' ')){const next=line?line+' '+word:word;if(line&&g.measureText(next).width>900){lines.push(line);line=word}else line=next}lines.push(line)}
+  const lh=t.size*1.25,padX=t.size*.32,top=t.y-lines.length*lh/2;
+  return lines.map((line,i)=>{const w=g.measureText(line).width;return {line,cy:top+(i+.5)*lh,box:[t.x-w/2-padX,top+i*lh,w+2*padX,lh]}})}
+function textBounds(g,t){const rows=textLayout(g,t),wide=rows.filter(r=>r.line);if(!wide.length)return null;
+  const x0=Math.min(...wide.map(r=>r.box[0])),x1=Math.max(...wide.map(r=>r.box[0]+r.box[2])),y0=rows[0].box[1],y1=rows.at(-1).box[1]+rows.at(-1).box[3];return [x0,y0,x1-x0,y1-y0]}
+function isDark(hex){const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return .299*r+.587*g+.114*b<140}
+// Plain: the colour with a soft shadow. Outline: a black (or, for dark colours, white) edge. Box: on a box of the colour.
+// Shaded: on a see-through dark box.
+function drawText(g,t){const rows=textLayout(g,t).filter(r=>r.line);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  if(t.style==='box'||t.style==='soft'){g.fillStyle=t.style==='box'?t.color:'rgba(0,0,0,.5)';for(const r of rows){g.beginPath();g.roundRect(...r.box,t.size*.22);g.fill()}}
+  for(const r of rows){if(t.style==='outline'){g.strokeStyle=isDark(t.color)?'#fff':'#000';g.lineWidth=t.size*.14;g.strokeText(r.line,t.x,r.cy)}
+    if(t.style==='plain'){g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=t.size*.12;g.shadowOffsetY=t.size*.03}
+    g.fillStyle=t.style==='box'?(isDark(t.color)?'#fff':'#000'):t.color;g.fillText(r.line,t.x,r.cy);g.shadowColor='transparent'}}
+function drawTexts(g){g.clearRect(0,0,1080,1920);for(const t of texts)if(t.text.trim())drawText(g,t)}
+function renderTexts(){drawTexts($('textLayer').getContext('2d'));showTextSel()}
+// A dashed box round the selected text while the pointer is over the preview.
+function showTextSel(){const t=selectedText(),b=t&&textBounds($('textLayer').getContext('2d'),t),el=$('textSel');el.classList.toggle('on',!!b);
+  if(b)Object.assign(el.style,{left:b[0]/10.8+'%',top:b[1]/19.2+'%',width:b[2]/10.8+'%',height:b[3]/19.2+'%'})}
+// The text for the export, or null when there is none.
+function textOverlay(){if(!texts.some(t=>t.text.trim()))return null;const c=document.createElement('canvas');c.width=1080;c.height=1920;drawTexts(c.getContext('2d'));return c.toDataURL('image/png')}
+function selectedText(){return texts.find(t=>t.id===textSel)||null}
+function selectText(id){textSel=id;document.querySelectorAll('.text-row').forEach(r=>r.classList.toggle('active',+r.dataset.id===id));syncTextControls();showTextSel()}
+// The list of texts, one box each; the controls under it style the selected one.
+function textUI(){const list=$('textList');
+  list.replaceChildren(...texts.map(t=>{const row=document.createElement('div'),area=document.createElement('textarea'),del=document.createElement('button');row.className='text-row';row.dataset.id=t.id;
+    area.rows=Math.min(4,t.text.split('\n').length);area.value=t.text;area.setAttribute('aria-label','Text');area.addEventListener('focus',()=>selectText(t.id));
+    area.addEventListener('input',()=>{t.text=area.value;renderTexts();$('tabTextBtn').classList.toggle('has-items',texts.some(x=>x.text.trim()));scheduleAutosave()});
+    del.type='button';del.className='tile-remove';del.title='Remove this text';del.setAttribute('aria-label','Remove this text');del.innerHTML=xIcon;
+    del.addEventListener('click',()=>{pushUndo();texts=texts.filter(x=>x!==t);if(textSel===t.id)textSel=texts.at(-1)?.id??null;textUI();renderTexts();scheduleAutosave()});
+    row.append(area,del);return row}));
+  if(!texts.length)list.innerHTML='<div class="text-empty">Add a hook, title or caption. It’s burned into the export.</div>';$('tabTextBtn').classList.toggle('has-items',texts.some(x=>x.text.trim()));selectText(textSel)}
+function syncTextControls(){const t=selectedText();$('textEditor').style.display=t?'':'none';if(!t)return;
+  document.querySelectorAll('[data-font]').forEach(b=>b.classList.toggle('active',b.dataset.font===t.font));document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('active',b.dataset.style===t.style));
+  document.querySelectorAll('[data-color]').forEach(b=>b.classList.toggle('active',b.dataset.color===t.color));$('textSize').value=t.size;$('textSizeValue').textContent=t.size+' px'}
+function editText(change,record=true){const t=selectedText();if(!t)return;if(record)pushUndo();change(t);syncTextControls();renderTexts();scheduleAutosave()}
+function bindText(){$('textColors').replaceChildren(...textColors.map(c=>{const b=document.createElement('button');b.type='button';b.dataset.color=c;b.style.background=c;b.title=c;b.setAttribute('aria-label','Text colour '+c);return b}));
+  $('textFonts').addEventListener('click',e=>{const b=e.target.closest('[data-font]');if(b)editText(t=>t.font=b.dataset.font)});
+  $('textStyles').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(b)editText(t=>t.style=b.dataset.style)});
+  $('textColors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(b)editText(t=>t.color=b.dataset.color)});
+  $('textSize').addEventListener('pointerdown',()=>pushUndo());
+  $('textSize').addEventListener('input',e=>editText(t=>t.size=+e.target.value,false));
+  $('textSize').closest('.slider-line').addEventListener('dblclick',()=>editText(t=>t.size=64));
+  $('alignH').addEventListener('click',()=>editText(t=>t.x=540));
+  $('alignV').addEventListener('click',()=>editText(t=>t.y=960));
+  // The first text goes near the top, under TikTok's own buttons; each next one under the last.
+  $('addText').addEventListener('click',()=>{pushUndo();const last=texts.at(-1),b=last&&textBounds($('textLayer').getContext('2d'),last),y=b?b[1]+b[3]+90:330;
+    const t={id:++textSeq,text:'Your text',font:'classic',style:'outline',color:'#ffffff',size:64,x:540,y:Math.min(1600,y)};
+    texts.push(t);textSel=t.id;textUI();renderTexts();scheduleAutosave();const area=document.querySelector(`.text-row[data-id="${t.id}"] textarea`);area.focus();area.select()});
+  textUI();renderTexts()}
+// Dragging on the preview moves what is under the pointer: a text, the camera window, the recording inside its window (which
+// stays centred), or else the background. The recording and background move only along axes where they overflow.
+function bindPreviewDrag(){let drag=null;
+  const at=e=>{const b=canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1080,(e.clientY-b.top)/b.height*1920]};
+  const inside=(p,r,pad=0)=>p[0]>=r[0]-pad&&p[1]>=r[1]-pad&&p[0]<r[0]+r[2]+pad&&p[1]<r[1]+r[3]+pad;
+  const hitText=p=>{const g=$('textLayer').getContext('2d');for(let i=texts.length-1;i>=0;i--){const b=texts[i].text.trim()&&textBounds(g,texts[i]);if(b&&inside(p,b,8))return texts[i]}return null};
+  const target=e=>{const p=at(e),panel=panelRect();if(hitText(p))return 'text';if(selfieMode()&&inside(p,selfieRect(panel),opts.selfieFrame))return 'selfie';
+    if(inside(p,panel))return 'crop';return bgSource()?'background':null};
+  const cursors={text:'move',selfie:'move',crop:'grab',background:'grab'};
+  canvas.addEventListener('pointerdown',e=>{const kind=target(e);if(!kind)return;pushUndo();drag={kind,from:at(e),last:at(e),was:{...opts}};canvas.setPointerCapture(e.pointerId);canvas.classList.add('panning');
+    if(kind==='text'){drag.text=hitText(at(e));drag.at=[drag.text.x,drag.text.y];selectText(drag.text.id);$('textSel').classList.add('dragging')}});
+  // Double-clicking a text switches to the Text tab and focuses its editor.
+  canvas.addEventListener('dblclick',e=>{const t=hitText(at(e));if(t){switchTab('text');selectText(t.id);document.querySelector(`.text-row[data-id="${t.id}"] textarea`)?.focus()}});
+  canvas.addEventListener('pointermove',e=>{if(!drag){canvas.style.cursor=cursors[target(e)]||'default';return}
+    const p=at(e),dx=p[0]-drag.last[0],dy=p[1]-drag.last[1],clampTo=(v,lo,hi)=>Math.round(Math.min(hi,Math.max(lo,v))),w=drag.was;drag.last=p;
+    // The camera window and the crop move by the whole drag from where they started, so slow drags never round away.
+    const tx=p[0]-drag.from[0],ty=p[1]-drag.from[1],guides=[];
+    // A text snaps to the frame's centre lines.
+    if(drag.kind==='text'){const snap=(v,c)=>Math.abs(v-c)<=14?c:v;drag.text.x=snap(clampTo(drag.at[0]+tx,0,1080),540);drag.text.y=snap(clampTo(drag.at[1]+ty,0,1920),960);
+      if(drag.text.x===540)guides.push({v:540});if(drag.text.y===960)guides.push({h:960});drawGuides(guides);renderTexts();scheduleAutosave();return}
+    if(drag.kind==='selfie'){let sx=clampTo(w.selfieX+tx,-400,400);if(Math.abs(sx)<=14){sx=0;guides.push({v:540})}opts.selfieX=sx;opts.selfieY=clampTo(w.selfieY+ty,-600,600);drawGuides(guides)}
+    else if(drag.kind==='crop'){const panel=panelRect(),c=cropUniform(panel);
+      // The picture follows the pointer. range: px of drag from one edge of the recording to the other.
+      // It snaps to its edges and centre when within 12 px of them.
+      const pan=(was,t,size,frac)=>{if(frac>=.999)return {v:was,snapped:null};const range=size*(1-frac)/frac,v=was-t/range*100,near=[0,50,100].find(s=>Math.abs(v-s)*range/100<=12);return {v:clampTo(near??v,0,100),snapped:near??null}};
+      const rx=pan(w.clipX,tx,panel[2],c[2]),ry=pan(w.clipY,ty,panel[3],c[3]);
+      opts.clipX=rx.v;opts.clipY=ry.v;
+      if(rx.snapped===50)guides.push({v:panel[0]+panel[2]/2,y0:panel[1],y1:panel[1]+panel[3]});
+      if(ry.snapped===50)guides.push({h:panel[1]+panel[3]/2,x0:panel[0],x1:panel[0]+panel[2]});
+      drawGuides(guides)}
+    else{const s=bgSource();if(!s)return;const l=bgLayout(1080,1920,s);
+      if(l.iw>1080.5)opts.bgX=Math.round(clampTo(opts.bgX-dx/(l.iw-1080)*100,0,100)*10)/10;
+      if(l.ih>1920.5)opts.bgY=Math.round(clampTo(opts.bgY-dy/(l.ih-1920)*100,0,100)*10)/10}
+    updateUI();renderPreview()});
+  const end=()=>{drag=null;canvas.classList.remove('panning');$('textSel').classList.remove('dragging');clearGuides()};
+  canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end)}
+// Projects: the server stores the clip and background ids, settings, range and a thumbnail; files a project uses are never pruned.
+// Commands come from the top bar's project menu, keyboard shortcuts and the Mac app's File menu (window.studio.command).
+let projectId=null,projectName='',autosaveTimer=null,restoring=false,saveChain=Promise.resolve(),saveAsNew=false;
+function setProjectState(state){$('projectName').textContent=projectId?projectName:'Untitled project';$('projectState').textContent=projectId?state:'Not saved';$('projectChip').title=projectId?projectName+' — '+state:'Not saved yet'}
+function hasUnsavedWork(){return !projectId&&(!!selectedFile||!!selfieFile||bgId!=='color'||texts.length>0||Object.keys(defaults).some(k=>opts[k]!==defaults[k]))}
+function saveBlocker(){return uploadPending?'The clip is still importing':selfiePending?'The camera clip is still importing':selfieFile&&!selfieUploaded?'The camera clip did not import. Import it again or remove it.':bgUploadPending||bgId==='pending'?'The background is still importing':selectedFile&&!uploaded?'The clip did not import. Import it again first.':null}
+function projectPayload(name){const thumb=document.createElement('canvas');thumb.width=135;thumb.height=240;thumb.getContext('2d').drawImage(canvas,0,0,135,240);thumb.getContext('2d').drawImage($('textLayer'),0,0,135,240);
+  return {name,video:videoId?{id:videoId,name:$('videoName').textContent}:null,selfie:selfieFile&&selfieId?{id:selfieId,name:selfieFile.name}:null,background:{id:bgId,kind:bgKind},
+    exports:unsavedExports,settings:{...opts,texts:savedTexts()},trim:{start:bgTrim.start,end:bgTrim.end,touched:bgTrim.touched,clip:{start:clipTrim.start,end:clipTrim.end,touched:clipTrim.touched}},thumb:thumb.toDataURL('image/jpeg',.75)}}
+// Saves to the open project, or to a new one; saves run in order so a slow one never overwrites a later one.
+function saveProject(asNew,name){const blocked=saveBlocker();if(blocked){toast(blocked);return Promise.resolve(false)}
+  clearTimeout(autosaveTimer);const payload=projectPayload(name||projectName);
+  return saveChain=saveChain.then(async()=>{const id=asNew?null:projectId;setProjectState('Saving…');
+    try{const r=await fetch(id?'/api/projects/'+id:'/api/projects',{method:id?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),d=await r.json();
+      if(!r.ok)throw Error(d.detail||'Could not save the project');projectId=d.id;projectName=d.name;unsavedExports=unsavedExports.filter(j=>!payload.exports.includes(j));setProjectState('Saved');return true}
+    catch(err){setProjectState('Not saved');toast(err.message);return false}})}
+function scheduleAutosave(){if(!projectId||restoring)return;setProjectState('Edited');clearTimeout(autosaveTimer);
+  autosaveTimer=setTimeout(()=>{if(uploadPending||bgUploadPending||selfiePending)scheduleAutosave();else saveProject(false)},1200)}
+// In-page dialogs, because the Mac app's web view shows no confirm() boxes.
+function openDialog(id){closeMenus();document.querySelectorAll('.modal.open').forEach(m=>m.id!=='exportModal'&&m.classList.remove('open'));$(id).classList.add('open')}
+function closeDialog(id){$(id).classList.remove('open')}
+// Every ask() confirms something destructive, so its button is red.
+function ask(title,text,ok){return new Promise(done=>{$('askTitle').textContent=title;$('askText').textContent=text;$('askOk').textContent=ok;$('askOk').classList.add('danger');openDialog('askModal');
+  const finish=v=>{closeDialog('askModal');$('askOk').onclick=$('askCancel').onclick=null;done(v)};$('askOk').onclick=()=>finish(true);$('askCancel').onclick=()=>finish(false)})}
+// Unsaved work is only at risk before a project's first save; afterwards it autosaves.
+async function okToReplace(){if(projectId){clearTimeout(autosaveTimer);if($('projectState').textContent==='Edited')await saveProject(false);return true}
+  return !hasUnsavedWork()||ask('Discard unsaved changes?','This project hasn’t been saved. Its clip, background and settings will be lost.','Discard')}
+function newProject(){restoring=true;clearTimeout(autosaveTimer);if(!video.paused)togglePlay();projectId=null;unsavedExports=[];projectName='';undoStack=[];redoStack=[];updateUndoButtons();clearClip();clearSelfie();opts={...defaults};texts=[];textSel=null;textUI();renderTexts();
+  clearBackgroundTiles();setColorBackground(true);updateUI();renderPreview();restoring=false;setProjectState()}
+// Projects saved before the crop sliders had crop presets; their horizontal placement carries over (engine.options_from_dict).
+// Their window position (x, y) is dropped: the window is always centred now. Texts are kept apart from opts.
+function migrateSettings(saved){const {crop,focus,x,y,texts:_texts,...rest}=saved;if(crop&&rest.clipX===undefined)rest.clipX={center:50,full:50,custom:focus??88}[crop]??88;return rest}
+async function openProject(id){let s;try{const r=await fetch('/api/projects/'+id);s=await r.json();if(!r.ok)throw Error(s.detail||'Could not open the project')}catch(err){toast(err.message);return}
+  clearTimeout(autosaveTimer);restoring=true;if(!video.paused)togglePlay();unsavedExports=[];opts={...defaults,...migrateSettings(s.settings)};texts=readTexts(s.settings.texts);textSel=null;textUI();renderTexts();const b=s.background,bgMissing=s.missing.includes('background');
+  clearBackgroundTiles();
+  if(bgMissing||b.kind==='color'||b.kind==='builtin')setColorBackground(true);
+  else if(b.kind==='video')setVideoBackground(b.id,s.trim,true);
+  else setBackground('/api/background/'+b.id,b.id,true);
+  if(s.video&&!s.missing.includes('clip')){clipTrim.set(s.trim?.clip);showClip({name:s.video.name},'/api/video/'+s.video.id,'Loading…');videoId=s.video.id;uploaded=true;uploadPending=false;$('uploadTrack').style.display='none';$('uploadStatus').textContent='✓'}
+  else clearClip();
+  if(s.selfie&&!s.missing.includes('camera clip')){showSelfie({name:s.selfie.name},'/api/video/'+s.selfie.id);selfieId=s.selfie.id;selfieUploaded=true;selfiePending=false;$('selfieTrack').style.display='none'}
+  else clearSelfie();
+  projectId=s.id;projectName=s.name;undoStack=[];redoStack=[];updateUndoButtons();updateUI();renderPreview();restoring=false;setProjectState('Saved');closeDialog('openModal');
+  if(s.missing.length)toast(`This project's ${s.missing.join(' and ')} is no longer in its folder; import it again`)}
+async function fetchProjects(){const r=await fetch('/api/projects');if(!r.ok)throw Error('Could not load projects');return r.json()}
+function smallButton(label,action){const btn=document.createElement('button');btn.type='button';btn.className='ghost';btn.textContent=label;btn.addEventListener('click',action);return btn}
+async function showOpenDialog(){openDialog('openModal');const list=$('projectList');let items;try{items=await fetchProjects()}catch{list.innerHTML='<div class="project-empty">Could not load projects.</div>';return}
+  if(!items.length){list.innerHTML='<div class="project-empty">No saved projects yet. Use File › Save to save this one.</div>';return}
+  list.replaceChildren(...items.map(item=>{const row=document.createElement('div');row.className='project-item'+(item.id===projectId?' current':'');
+    const thumb=item.thumb?Object.assign(document.createElement('img'),{src:item.thumb,alt:''}):Object.assign(document.createElement('div'),{className:'no-thumb'});
+    const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),when=document.createElement('small');
+    name.textContent=item.name;meta.textContent=item.video?item.video.name:'No clip';when.textContent=new Date(item.updated*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});info.append(name,meta,when);
+    const actions=document.createElement('div');actions.className='actions';
+    actions.append(smallButton(item.id===projectId?'Open again':'Open',async()=>{if(await okToReplace())openProject(item.id);else openDialog('openModal')}),
+      smallButton('Delete',async()=>{const yes=await ask(`Delete “${item.name}”?`,'Its folder, with its videos and exports, moves to the Trash.','Delete');
+        if(yes){const r=await fetch('/api/projects/'+item.id,{method:'DELETE'});if(!r.ok)toast('Could not delete the project');else if(item.id===projectId){projectId=null;projectName='';setProjectState()}}
+        showOpenDialog()}));
+    row.append(thumb,info,actions);return row}))}
+function showSaveDialog(asNew){saveAsNew=asNew;$('saveTitle').textContent=asNew?'Save As':'Save Project';
+  $('projectNameInput').value=asNew&&projectId?projectName+' copy':projectName||sourceName.replace(/^Bounce export$/,'');openDialog('saveModal');$('projectNameInput').select()}
+async function confirmSave(){const name=$('projectNameInput').value.trim()||'Untitled project';if(await saveProject(saveAsNew||!projectId,name)){closeDialog('saveModal');toast(`Saved “${projectName}”`)}}
+const commands={new:async()=>{if(await okToReplace())newProject()},open:async()=>showOpenDialog(),save:()=>projectId?saveProject(false):showSaveDialog(false),saveAs:()=>showSaveDialog(true),export:()=>startExport(),reveal:()=>reveal(projectId?{project_id:projectId}:{})};
+// Asked by the Mac app before it quits or reloads: finishes a pending autosave, then reports what leaving would lose.
+async function leaveCheck(){if(projectId&&$('projectState').textContent==='Edited'){clearTimeout(autosaveTimer);saveProject(false)}await saveChain;let exporting=false;
+  if(jobId)try{const d=await(await fetch('/api/render/'+jobId)).json();exporting=d.state==='queued'||d.state==='rendering'}catch{}
+  return {unsaved:isUnsaved(),exporting}}
+function isUnsaved(){return hasUnsavedWork()||!!projectId&&$('projectState').textContent!=='Saved'}
+window.studio={command:name=>commands[name]&&commands[name](),leaveCheck};
+// In a browser tab, closing or reloading asks first.
+addEventListener('beforeunload',e=>{if(isUnsaved())e.preventDefault()});
+function closeMenus(){$('projectMenu').classList.remove('open');$('projectChip').setAttribute('aria-expanded','false')}
+async function toggleProjectMenu(){if($('projectMenu').classList.contains('open')){closeMenus();return}$('projectMenu').classList.add('open');$('projectChip').setAttribute('aria-expanded','true');
+  const recent=$('recentProjects');recent.replaceChildren();
+  try{const items=(await fetchProjects()).filter(i=>i.id!==projectId).slice(0,5);if(!items.length)return;
+    const sep=document.createElement('div');sep.className='menu-sep';const label=document.createElement('div');label.className='menu-label';label.textContent='Recent';recent.append(sep,label);
+    for(const item of items){const b=document.createElement('button');b.type='button';b.className='recent';b.setAttribute('role','menuitem');const span=document.createElement('span');span.textContent=item.name;b.append(span);
+      b.addEventListener('click',async()=>{closeMenus();if(await okToReplace())openProject(item.id)});recent.append(b)}}catch{}}
+// Bind controls
+buildSliders();updateUI();bg.onload=renderPreview;renderPreview();bindPreviewDrag();bindText();
+$('inspectorTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)switchTab(b.dataset.tab)});
+$('undoBtn').addEventListener('click',undo);
+$('redoBtn').addEventListener('click',redo);
+$('exportName').addEventListener('keydown',e=>{if(e.key==='Enter')renameExport()});
+$('revealBtn').addEventListener('click',async()=>{await renameExport();reveal({job_id:jobId})});
+$('videoInput').addEventListener('change',e=>{onSourceSelected(e.target.files[0]);e.target.value=''});
+$('videoReplaceInput').addEventListener('change',e=>{onSourceSelected(e.target.files[0]);e.target.value=''});
+$('emptyMessage').addEventListener('click',()=>$('videoInput').click());
+for(const z of [$('dropzone'),$('previewWrap')]){
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag')});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag');onSourceSelected(e.dataTransfer.files[0])});
+}
+// × on a tile forgets its image or video; if it is showing, the background goes back to the colour.
+document.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const kind=b.dataset.remove;
+  clearTile(kind);if(bgKind===kind)setColorBackground()}));
+// A tile switches to its last background; only the active tile (or one with nothing yet) opens the file picker.
+$('backgrounds').addEventListener('click',e=>{const kind=e.target.closest('[data-bg]')?.dataset.bg;if(!kind||kind===bgKind||bgId==='pending')return;
+  if(kind==='color'){setColorBackground();return}const last=kind==='image'?lastImage:lastVideo;if(!last)return;
+  e.preventDefault();centerBackground();if(kind==='image')setBackground(last.src,last.id);else setVideoBackground(last.id,null)});
+async function uploadBackground(f,isVideo){if(!f)return;
+  if(f.size>(isVideo?4*1024**3:50*1024**2)){toast(isVideo?'Video is too large (4 GB limit)':'Image is too large (50 MB limit)');return;}
+  setBgKind(isVideo?'video':'image');markBackground(bgKind);const seq=++bgSeq;bgUploadPending=true;centerBackground();const tempUrl=URL.createObjectURL(f);
+  if(isVideo){bgObjectUrl=tempUrl;bgTrim.set(null);$('bgTrimInfo').textContent='Importing…';bgVideo.src=tempUrl;bgVideo.load()}else{bg.src=tempUrl;setThumb('image',tempUrl)}
+  bgId='pending';const body=new FormData();body.append('file',f);
+  try{const r=await fetch(isVideo?'/api/background-video':'/api/background',{method:'POST',body});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not upload background');// A background replaced or removed while it uploaded is dropped, tile and all.
+    if(seq===bgSeq){if(isVideo)lastVideo={id:d.id};else{lastImage={id:d.id,src:'/api/background/'+d.id};$('imageThumb').src=lastImage.src}
+      bgId=d.id;toast('Background updated');scheduleAutosave()}}
+  catch(err){if(seq===bgSeq){toast(err.message);setColorBackground()}}
+  finally{if(seq===bgSeq)bgUploadPending=false;if(!isVideo)setTimeout(()=>URL.revokeObjectURL(tempUrl),6000)}}
+$('bgImageInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';uploadBackground(f,false)});
+$('bgVideoInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';uploadBackground(f,true)});
+$('bgColorInput').addEventListener('input',e=>{opts.bgColor=e.target.value;if(bgKind!=='color')setColorBackground();updateUI();renderPreview()});
+$('selfieInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';onSelfieSelected(f)});
+$('selfieRemove').addEventListener('click',()=>{clearSelfie();scheduleAutosave()});
+selfieVideo.addEventListener('loadedmetadata',()=>{selfieDur=selfieVideo.duration;$('selfieMeta').textContent=`${fmt(selfieDur)} · ${selfieVideo.videoWidth}×${selfieVideo.videoHeight}`;syncSelfie(true);renderPreview()});
+selfieVideo.addEventListener('loadeddata',()=>renderOnFrame(selfieVideo));selfieVideo.addEventListener('seeked',()=>{if(video.paused)renderPreview()});
+$('scenes').addEventListener('click',e=>{const b=e.target.closest('[data-scene]');if(b)applyScene(b.dataset.scene)});
+$('selfieShow').addEventListener('change',e=>{pushUndo();opts.selfieShow=e.target.checked;updateUI();syncSelfie(true);if(!opts.selfieShow)selfieVideo.pause();renderPreview()});
+$('aspectChoices').addEventListener('click',e=>{const b=e.target.closest('[data-aspect]');if(!b)return;pushUndo();opts.selfieAspect=b.dataset.aspect;updateUI();renderPreview()});
+bgVideo.addEventListener('loadedmetadata',()=>{bgDur=bgVideo.duration;resetBgTrim();
+  bgTrim.strip(bgVideo.src,v=>{const t=document.createElement('canvas');t.width=160;t.height=210;const k=Math.max(160/v.videoWidth,210/v.videoHeight);t.getContext('2d').drawImage(v,(160-v.videoWidth*k)/2,(210-v.videoHeight*k)/2,v.videoWidth*k,v.videoHeight*k);setThumb('video',t.toDataURL('image/jpeg',.8))})});
+bgVideo.addEventListener('loadeddata',()=>renderOnFrame(bgVideo));bgVideo.addEventListener('seeked',()=>{bgTrim.playhead();if(video.paused)renderPreview()});
+$('presets').addEventListener('click',e=>{const p=e.target.closest('[data-preset]');if(!p)return;pushUndo();Object.assign(opts,presetSettings[p.dataset.preset]);updateUI();renderPreview()});
+document.querySelectorAll('[data-reset]').forEach(e=>e.addEventListener('click',()=>resetGroup(e.dataset.reset)));
+$('resetAll').addEventListener('click',()=>{const name=opts.layout;applyScene(name);toast(`Reset to ${sceneNames[name]} · ⌘Z to undo`)});
+$('playBtn').addEventListener('click',togglePlay);
+$('scrubber').addEventListener('input',e=>{if(duration){video.currentTime=clipTrim.start+clipLen()*e.target.value/1000;showTime();syncBg(true);syncSelfie(true);renderPreview()}});
+$('muteBtn').addEventListener('click',()=>{video.muted=!video.muted;$('muteBtn').style.color=video.muted?'#ef9a9a':'#bbbdd0';$('muteBtn').title=video.muted?'Unmute':'Mute'});
+video.addEventListener('loadedmetadata',()=>{duration=video.duration;$('clipTrim').style.display='block';clipTrim.reset();if(clipTrim.start)video.currentTime=clipTrim.start;showTime();clipTrim.strip(video.src);
+  $('playBtn').disabled=false;$('scrubber').disabled=false;$('videoMeta').textContent=`${fmt(duration)} · ${video.videoWidth}×${video.videoHeight}`;resetBgTrim();renderPreview()});
+video.addEventListener('seeked',()=>{clipTrim.playhead();renderPreview()});video.addEventListener('loadeddata',()=>renderOnFrame(video));video.addEventListener('pause',()=>{$('playIcon').innerHTML='<path d="M8 5v14l11-7z"/>';syncBg(true);syncSelfie(true);showTime();renderPreview()});video.addEventListener('ended',()=>{$('playIcon').innerHTML='<path d="M8 5v14l11-7z"/>';syncBg();syncSelfie();renderPreview()});
+$('exportBtn').addEventListener('click',startExport);
+$('projectChip').addEventListener('click',e=>{e.stopPropagation();toggleProjectMenu()});
+$('projectMenu').addEventListener('click',e=>{const b=e.target.closest('[data-command]');if(b){closeMenus();window.studio.command(b.dataset.command)}});
+document.addEventListener('click',e=>{if(!e.target.closest('.project-menu'))closeMenus()});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeDialog(b.closest('.modal').id)));
+$('saveConfirm').addEventListener('click',confirmSave);$('projectNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')confirmSave()});
+// ⌘Z, ⇧⌘Z, ⌘S, ⇧⌘S, ⌘O, ⌘N, ⌘E, ⇧⌘E. In the Mac app the page handles these first, so its File menu items only fire when clicked.
+document.addEventListener('keydown',e=>{const key=e.key.toLowerCase();
+  const inField=!!e.target.closest('input[type=text],textarea,[contenteditable]');
+  if((e.metaKey||e.ctrlKey)&&!e.altKey){
+    if(key==='z'&&!inField&&!document.querySelector('.modal.open')){e.preventDefault();if(e.shiftKey)redo();else undo();return}
+    const command=key==='s'?(e.shiftKey?'saveAs':'save'):key==='o'?'open':key==='n'&&!e.shiftKey?'new':key==='e'?(e.shiftKey?'reveal':'export'):null;if(command){e.preventDefault();window.studio.command(command)}}
+  // Space plays or pauses the preview anywhere but in a text field or a dialog.
+  else if(e.key===' '&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!inField&&!document.querySelector('.modal.open')){e.preventDefault();if(!e.repeat)togglePlay()}
+  else if(e.key==='Escape'){closeMenus();if($('askModal').classList.contains('open'))$('askCancel').click();else ['openModal','saveModal'].forEach(closeDialog)}});
+$('closeModal').addEventListener('click',()=>{renameExport();$('exportModal').classList.remove('open')});
+fetch('/api/status').then(x=>x.json()).then(v=>{if(!v.ffmpeg)toast('FFmpeg missing. Install with brew install ffmpeg')}).catch(()=>toast('Start the local app server to enable export'));
+})();
+</script>
+</body>
+</html>
